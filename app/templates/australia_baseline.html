@@ -1,0 +1,12 @@
+{% extends "base.html" %}{% block content %}
+<div class="topline"><div><h1>Australia Conditional Access Automation</h1><p>{{tenant.display_name}}</p></div><a class="button secondary" href="/tenant/{{tenant.id}}/remediation">Back</a></div>
+<div class="notice danger"><b>Admin exclusion warning</b><p>This requested mode excludes every detected administrator account from the Australia-only, MFA and legacy-auth policies. Microsoft recommends excluding emergency-access accounts rather than all administrators. This automation therefore stages these policies in REPORT-ONLY mode only.</p></div>
+<div class="card">
+<h2>One-touch staged baseline</h2>
+<p><b>Australia only:</b> block sign-ins from outside Australia.</p>
+<p><b>MFA:</b> require MFA for included normal users.</p>
+<p><b>Legacy auth:</b> block legacy authentication for included normal users.</p>
+<p><b>Admins:</b> exclude all detected admin users from all three policies.</p>
+<p><b>State:</b> Report-only.</p>
+<form method="post" action="/tenant/{{tenant.id}}/australia-baseline/stage"><button>Stage Australia Baseline</button></form>
+</div>{% endblock %}

@@ -1,0 +1,12 @@
+M365 Security Advisor Hotfix #017D
+
+Fixes the Security Defaults write-permission path by adding:
+Policy.ReadWrite.SecurityDefaults
+
+Also attempts to add an automatic fresh scan after successful one-click hardening
+so the dashboard and generated reports reflect the new tenant state.
+
+After installing:
+1. Add delegated Microsoft Graph permission Policy.ReadWrite.SecurityDefaults.
+2. Grant admin consent.
+3. Click HARDEN TENANT again so the elevated auth flow obtains the new scope.

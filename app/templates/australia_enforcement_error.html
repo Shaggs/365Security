@@ -1,0 +1,4 @@
+{% extends "base.html" %}{% block content %}
+<div class="topline"><div><h1>Enforcement Blocked</h1><p>{{tenant.display_name}}</p></div><a class="button secondary" href="/tenant/{{tenant.id}}/australia-baseline/enforce-preview">Back</a></div>
+<div class="notice danger"><b>No enforcement change completed.</b><p>{{error}}</p></div>
+{% endblock %}

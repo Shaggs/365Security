@@ -1,0 +1,104 @@
+import json, secrets, msal
+from fastapi import APIRouter, Request, Depends, HTTPException, Form
+from fastapi.responses import RedirectResponse, HTMLResponse, Response
+from sqlalchemy.orm import Session
+from app.core.db import get_db
+from app.core.models import Tenant, Scan, Finding, Change
+from app.core.crypto import encrypt, decrypt
+from app.core.config import settings
+from app.graph.auth import client, auth_url, READ_SCOPES, REMEDIATION_SCOPES
+from app.services.scanner import scan_tenant
+from app.services.remediation import apply, rollback
+from app.services.reports import proposal_pdf, completion_pdf
+from app.services.emailer import send_pdf
+
+router = APIRouter()
+
+def cache_for(tenant):
+    cache = msal.SerializableTokenCache()
+    if tenant and tenant.token_cache_enc:
+        cache.deserialize(decrypt(tenant.token_cache_enc))
+    return cache
+
+def token_for(tenant, elevated=False):
+    cache = cache_for(tenant); app = client(tenant.tenant_id, cache)
+    accounts = app.get_accounts()
+    if not accounts: return None
+    scopes = REMEDIATION_SCOPES if elevated else READ_SCOPES
+    result = app.acquire_token_silent(scopes, account=accounts[0])
+    return result.get("access_token") if result else None
+
+@router.get("/", response_class=HTMLResponse)
+def dashboard(request: Request, db: Session = Depends(get_db)):
+    tenants = db.query(Tenant).order_by(Tenant.display_name).all()
+    return request.app.state.templates.TemplateResponse("dashboard.html", {"request":request,"tenants":tenants})
+
+@router.get("/auth/login")
+def login(request: Request, elevated: bool=False):
+    state = secrets.token_urlsafe(24); request.session["oauth_state"] = state; request.session["elevated"] = elevated
+    return RedirectResponse(auth_url(state, elevated))
+
+@router.get("/auth/callback")
+def callback(request: Request, code: str, state: str, db: Session=Depends(get_db)):
+    if state != request.session.get("oauth_state"): raise HTTPException(400,"OAuth state mismatch")
+    cache=msal.SerializableTokenCache(); app=client(cache=cache)
+    result=app.acquire_token_by_authorization_code(code, scopes=REMEDIATION_SCOPES if request.session.get("elevated") else READ_SCOPES, redirect_uri=settings.ms_redirect_uri)
+    if "access_token" not in result: raise HTTPException(400, result.get("error_description","Microsoft login failed"))
+    claims=result.get("id_token_claims",{}); tid=claims.get("tid"); name=claims.get("name") or claims.get("preferred_username") or "Microsoft 365 Tenant"
+    tenant=db.query(Tenant).filter_by(tenant_id=tid).first()
+    if not tenant: tenant=Tenant(tenant_id=tid, display_name=name); db.add(tenant); db.flush()
+    tenant.token_cache_enc=encrypt(cache.serialize()); db.commit()
+    return RedirectResponse(f"/tenant/{tenant.id}")
+
+@router.get("/tenant/{tenant_id}", response_class=HTMLResponse)
+def tenant_page(tenant_id:int, request:Request, db:Session=Depends(get_db)):
+    t=db.get(Tenant,tenant_id); 
+    if not t: raise HTTPException(404)
+    scans=db.query(Scan).filter_by(tenant_id_fk=t.id).order_by(Scan.created_at.desc()).all(); latest=scans[0] if scans else None
+    findings=db.query(Finding).filter_by(scan_id=latest.id).order_by(Finding.possible_gain.desc()).all() if latest else []
+    changes=db.query(Change).filter_by(tenant_id_fk=t.id).order_by(Change.created_at.desc()).limit(20).all()
+    return request.app.state.templates.TemplateResponse("tenant.html", {"request":request,"tenant":t,"latest":latest,"scans":scans,"findings":findings,"changes":changes})
+
+@router.post("/tenant/{tenant_id}/scan")
+async def run_scan(tenant_id:int, db:Session=Depends(get_db)):
+    t=db.get(Tenant,tenant_id); token=token_for(t)
+    if not token: return RedirectResponse("/auth/login",303)
+    await scan_tenant(db,t,token); return RedirectResponse(f"/tenant/{t.id}",303)
+
+@router.post("/finding/{finding_id}/apply")
+async def remediate(finding_id:int, db:Session=Depends(get_db)):
+    f=db.get(Finding,finding_id); t=f.scan.tenant; token=token_for(t,elevated=True)
+    if not token: return RedirectResponse("/auth/login?elevated=true",303)
+    await apply(db,t,f,token); return RedirectResponse(f"/tenant/{t.id}",303)
+
+@router.post("/change/{change_id}/rollback")
+async def undo(change_id:int, db:Session=Depends(get_db)):
+    c=db.get(Change,change_id); t=db.get(Tenant,c.tenant_id_fk); token=token_for(t,elevated=True)
+    if not token: return RedirectResponse("/auth/login?elevated=true",303)
+    await rollback(db,c,token); return RedirectResponse(f"/tenant/{t.id}",303)
+
+@router.get("/tenant/{tenant_id}/report/proposal.pdf")
+def proposal(tenant_id:int, db:Session=Depends(get_db)):
+    t=db.get(Tenant,tenant_id); s=db.query(Scan).filter_by(tenant_id_fk=t.id).order_by(Scan.created_at.desc()).first()
+    if not s: raise HTTPException(404,"Run a scan first")
+    fs=db.query(Finding).filter_by(scan_id=s.id).order_by(Finding.possible_gain.desc()).all(); pdf=proposal_pdf(t,s,fs)
+    return Response(pdf,media_type="application/pdf",headers={"Content-Disposition":f'inline; filename="{t.display_name}-security-proposal.pdf"'})
+
+@router.get("/tenant/{tenant_id}/report/completion.pdf")
+def completion(tenant_id:int, db:Session=Depends(get_db)):
+    t=db.get(Tenant,tenant_id); scans=db.query(Scan).filter_by(tenant_id_fk=t.id).order_by(Scan.created_at.desc()).limit(2).all()
+    if len(scans)<2: raise HTTPException(400,"Completion report requires a before and after scan")
+    after,before=scans[0],scans[1]; fs=db.query(Finding).filter_by(scan_id=before.id).order_by(Finding.possible_gain.desc()).all(); changes=db.query(Change).filter(Change.tenant_id_fk==t.id,Change.created_at>=before.created_at).order_by(Change.created_at).all(); pdf=completion_pdf(t,before,after,fs,changes)
+    return Response(pdf,media_type="application/pdf",headers={"Content-Disposition":f'inline; filename="{t.display_name}-security-remediation.pdf"'})
+
+@router.post("/tenant/{tenant_id}/report/email")
+def email_report(tenant_id:int, report_type:str=Form(...), to_addr:str=Form(...), db:Session=Depends(get_db)):
+    t=db.get(Tenant,tenant_id); scans=db.query(Scan).filter_by(tenant_id_fk=t.id).order_by(Scan.created_at.desc()).limit(2).all()
+    if not scans: raise HTTPException(400,"No scan")
+    if report_type=="proposal":
+        s=scans[0]; fs=db.query(Finding).filter_by(scan_id=s.id).order_by(Finding.possible_gain.desc()).all(); pdf=proposal_pdf(t,s,fs); fn="security-improvement-proposal.pdf"; subject=f"Microsoft 365 Security Improvement Proposal - {t.display_name}"
+    else:
+        if len(scans)<2: raise HTTPException(400,"Need before/after scans")
+        after,before=scans[0],scans[1]; fs=db.query(Finding).filter_by(scan_id=before.id).all(); cs=db.query(Change).filter(Change.tenant_id_fk==t.id,Change.created_at>=before.created_at).all(); pdf=completion_pdf(t,before,after,fs,cs); fn="security-remediation-report.pdf"; subject=f"Microsoft 365 Security Remediation Report - {t.display_name}"
+    send_pdf(to_addr,subject,"Please find the attached Microsoft 365 security report.",fn,pdf)
+    return RedirectResponse(f"/tenant/{t.id}",303)

@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="topline">
+  <div><h1>Exchange Rule Remediation</h1><p>{{tenant.display_name}}</p></div>
+  <a class="button secondary" href="/tenant/{{tenant.id}}/security-ops/actions">Back</a>
+</div>
+
+<div class="notice">
+  <b>Change verified.</b>
+  <p>Rule: {{result.name}}</p>
+  <p>Rule ID: {{result.rule_id}}</p>
+  <p>Current state: <b>{{"Enabled" if result.enabled else "Disabled"}}</b></p>
+</div>
+
+{% if result.enabled %}
+<div class="notice danger"><b>Verification failed.</b><p>The rule still reports as enabled.</p></div>
+{% endif %}
+{% endblock %}

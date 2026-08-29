@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="topline">
+  <div>
+    <h1>Remediation Center</h1>
+    <p>{{tenant.display_name}} · {{tenant.primary_domain or tenant.tenant_id}}</p>
+  </div>
+  <a class="button secondary" href="/tenant/{{tenant.id}}">Back to assessment</a>
+</div>
+
+<div class="notice">
+  <b>Safe mode is ON.</b>
+  <p>Automated actions are limited to controls already implemented by the app in staged/report-only mode. Manual-review items remain manual.</p>
+</div>
+
+<div class="metrics">
+  <div><span>Total actions</span><b>{{plan|length}}</b></div>
+  <div><span>Automatable / staged</span><b>{{plan|selectattr('automatable')|list|length}}</b></div>
+  <div><span>Manual review</span><b>{{plan|rejectattr('automatable')|list|length}}</b></div>
+  <div><span>Mode</span><b>SAFE / STAGED</b></div>
+</div>
+
+<h2>Remediation plan</h2>
+<div class="tablewrap">
+<table>
+<thead><tr><th>Risk</th><th>Source</th><th>Action</th><th>Cost</th><th>Effort</th><th>Mode</th><th>Control</th></tr></thead>
+<tbody>
+{% for r in plan %}
+<tr>
+  <td><span class="pill">{{r.severity}}</span></td>
+  <td>{{r.source}}</td>
+  <td><b>{{r.title}}</b><small>{{r.detail}}</small></td>
+  <td>{{r.cost}}</td>
+  <td>{{r.effort}}</td>
+  <td>{{r.mode}}</td>
+  <td>
+    {% if r.automatable and r.finding_id %}
+      <a class="button smallbtn" href="/finding/{{r.finding_id}}/preview">Preview</a>
+    {% elif r.automatable and r.key == 'conditional_access' %}
+      <a class="button smallbtn" href="/tenant/{{tenant.id}}/ca-preview">Preview CA baseline</a>
+    {% else %}
+      Review
+    {% endif %}
+  </td>
+</tr>
+{% else %}
+<tr><td colspan="7">No remediation actions are currently available.</td></tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+
+<p class="advisory">Do not enforce Conditional Access until emergency-access accounts have been tested and excluded where appropriate. Account changes remain manual in Hotfix #008.</p>
+{% endblock %}

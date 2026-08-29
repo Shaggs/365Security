@@ -1,0 +1,8 @@
+{% extends "base.html" %}{% block content %}
+<section class="hero"><h1>Hardening Applied & Verified</h1><p>{{tenant.display_name}}</p></section>
+<table><thead><tr><th>Control</th><th>Before</th><th>After</th><th>Verified</th></tr></thead><tbody>
+{% for x in results %}<tr><td>{{x.item}}</td><td>{{x.before}}</td><td><b>{{x.after}}</b></td><td><b>{{x.verified}}</b></td></tr>{% endfor %}
+</tbody></table>
+<div class="notice"><b>Live enforcement is active.</b><p>The settings above were read back from Microsoft Graph after the write. Microsoft Secure Score itself may take time to recalculate.</p></div>
+<div class="actions"><form method="post" action="/tenant/{{tenant.id}}/scan"><button>Rescan Tenant</button></form><a class="button secondary" href="/tenant/{{tenant.id}}">Assessment</a></div>
+{% endblock %}

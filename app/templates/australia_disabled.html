@@ -1,0 +1,5 @@
+{% extends "base.html" %}{% block content %}
+<div class="topline"><div><h1>Australia Baseline Disabled</h1><p>{{tenant.display_name}}</p></div><a class="button secondary" href="/tenant/{{tenant.id}}/remediation">Back</a></div>
+<div class="notice danger"><b>Rollback completed.</b><p>The MSA Conditional Access policies are disabled.</p></div>
+<table><thead><tr><th>Policy</th><th>Result</th><th>New state</th></tr></thead><tbody>{% for p in results %}<tr><td>{{p.name}}</td><td>{{p.result}}</td><td>{{p.newState}}</td></tr>{% endfor %}</tbody></table>
+{% endblock %}

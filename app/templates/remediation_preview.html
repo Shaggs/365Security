@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="topline">
+  <div><h1>Remediation Preview</h1><p>{{tenant.display_name}}</p></div>
+  <a class="button secondary" href="/tenant/{{tenant.id}}/remediation">Back</a>
+</div>
+<div class="notice">
+<b>No change has been made.</b>
+<p>Review the proposed action below. If an Apply button is available, the app will use its existing staged/report-only remediation handler and audit trail.</p>
+</div>
+<div class="card">
+<h2>{{item.title}}</h2>
+<p><b>Risk:</b> {{item.severity}}</p>
+<p><b>Cost:</b> {{item.cost}}</p>
+<p><b>Effort:</b> {{item.effort}}</p>
+<p><b>Mode:</b> {{item.mode}}</p>
+<p><b>Why:</b> {{item.detail}}</p>
+<p><b>Implementation:</b> {{item.action}}</p>
+{% if finding %}
+<form method="post" action="/finding/{{finding.id}}/apply">
+  <button>Create staged / report-only fix</button>
+</form>
+{% endif %}
+</div>
+{% endblock %}

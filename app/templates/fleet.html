@@ -1,0 +1,5 @@
+{% extends "base.html" %}{% block content %}
+<section class="hero"><h1>MSP Fleet View</h1><p>All connected Microsoft 365 customers, latest Secure Score and scan age.</p></section>
+<table><thead><tr><th>Customer</th><th>Domain</th><th>Secure Score</th><th>Last scan</th><th>Operations</th></tr></thead><tbody>
+{% for x in rows %}<tr><td><a href="/tenant/{{x.tenant.id}}">{{x.tenant.display_name}}</a></td><td>{{x.tenant.primary_domain or x.tenant.tenant_id}}</td><td>{{'%.1f'|format(x.scan.percent) if x.scan else '--'}}%</td><td>{{x.scan.created_at|local_datetime if x.scan else 'Never'}}</td><td><a class="button smallbtn" href="/tenant/{{x.tenant.id}}/security-ops">Open</a></td></tr>{% endfor %}
+</tbody></table>{% endblock %}

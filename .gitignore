@@ -1,0 +1,46 @@
+# Secrets / environment
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.crt
+*.pfx
+*.p12
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Databases / backups
+*.db
+*.sqlite
+*.sqlite3
+*.sql
+*.dump
+*.bak
+backups/
+backup-*/
+db-backup*/
+*.tar
+*.tar.gz
+
+# Logs
+*.log
+logs/
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+
+# Temporary files
+tmp/
+temp/
+*.tmp
+
+# Token/cache files
+*token*
+*cache*

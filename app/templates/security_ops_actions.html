@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="topline">
+  <div>
+    <h1>Security Operations Action Center</h1>
+    <p>{{tenant.display_name}} · Review, fix and verify.</p>
+  </div>
+  <a class="button secondary" href="/tenant/{{tenant.id}}/security-ops">Back</a>
+</div>
+
+<div class="metrics">
+  <div><span>Forwarding rules</span><b>{{inv.exchange|length}}</b></div>
+  <div><span>Risky devices</span><b>{{inv.intune|length}}</b></div>
+  <div><span>High-risk OAuth grants</span><b>{{inv.oauth|length}}</b></div>
+  <div><span>SharePoint sites</span><b>{{inv.sharepoint|length}}</b></div>
+</div>
+
+{% if inv.errors %}
+<div class="notice danger">
+  <b>Some datasets could not be read.</b>
+  {% for k,v in inv.errors.items() %}
+    <p><b>{{k}}:</b> {{v}}</p>
+  {% endfor %}
+</div>
+{% endif %}
+
+<h2>Exchange forwarding rules</h2>
+<div class="tablewrap">
+<table>
+<thead><tr><th>Risk</th><th>User</th><th>Rule</th><th>Recipients</th><th>State</th><th>Action</th></tr></thead>
+<tbody>
+{% for x in inv.exchange %}
+<tr>
+  <td><span class="pill">{{x.risk}}</span></td>
+  <td>{{x.user}}</td>
+  <td>{{x.rule}}</td>
+  <td>{{x.recipients|join(', ')}}</td>
+  <td>{{"Enabled" if x.enabled else "Disabled"}}</td>
+  <td>
+    {% if x.enabled %}
+    <form method="post" action="/tenant/{{tenant.id}}/security-ops/exchange/{{x.user_id}}/{{x.rule_id}}/disable">
+      <button class="danger">Disable + Verify</button>
+    </form>
+    {% else %}
+    Disabled
+    {% endif %}
+  </td>
+</tr>
+{% else %}
+<tr><td colspan="6">No forwarding/redirect rules detected in mailboxes the token could read.</td></tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+
+<h2>Intune device risks</h2>
+<div class="tablewrap">
+<table>
+<thead><tr><th>Risk</th><th>Device</th><th>User</th><th>OS</th><th>Compliance</th><th>Stale &gt;30d</th><th>Last sync</th></tr></thead>
+<tbody>
+{% for x in inv.intune %}
+<tr><td><span class="pill">{{x.risk}}</span></td><td>{{x.device}}</td><td>{{x.user}}</td><td>{{x.os}}</td><td>{{x.compliance}}</td><td>{{"Yes" if x.stale else "No"}}</td><td>{{x.last_sync}}</td></tr>
+{% else %}
+<tr><td colspan="7">No stale/non-compliant managed devices detected.</td></tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+
+<h2>High-risk OAuth delegated grants</h2>
+<div class="tablewrap">
+<table>
+<thead><tr><th>Risk</th><th>App</th><th>Consent</th><th>High-risk scopes</th><th>Action</th></tr></thead>
+<tbody>
+{% for x in inv.oauth %}
+<tr>
+  <td><span class="pill">{{x.risk}}</span></td>
+  <td><b>{{x.app}}</b><small>{{x.app_id}}</small></td>
+  <td>{{x.consent_type}}</td>
+  <td>{{x.risky_scopes|join(', ')}}</td>
+  <td>Review before revocation</td>
+</tr>
+{% else %}
+<tr><td colspan="5">No delegated grants matched the current high-risk scope list.</td></tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+
+<h2>SharePoint inventory</h2>
+<div class="tablewrap">
+<table>
+<thead><tr><th>Site</th><th>URL</th><th>Action</th></tr></thead>
+<tbody>
+{% for x in inv.sharepoint %}
+<tr><td>{{x.name}}</td><td>{{x.url}}</td><td>Review sharing in SharePoint Admin Center</td></tr>
+{% else %}
+<tr><td colspan="3">No sites discovered.</td></tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+
+<p class="advisory">Only Exchange message-rule disabling is automated in this release because it can be directly verified through Graph. OAuth revocation, SharePoint tenant sharing changes and Intune corrective actions remain review-only until we add explicit reversible workflows for them.</p>
+{% endblock %}

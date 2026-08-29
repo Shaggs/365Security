@@ -1,0 +1,5 @@
+{% extends "base.html" %}{% block content %}
+<section class="hero"><h1>One-Click Tenant Hardening</h1><p>{{tenant.display_name}}</p></section>
+<div class="notice danger"><b>LIVE ENFORCEMENT</b><p>This is not report-only. Clicking below immediately enables the MSA Australia-only, MFA and legacy-auth Conditional Access policies, plus supported identity hardening. The app refuses to enforce the tenant-wide CA policies if an excluded admin/emergency account is not detected.</p></div>
+<form method="post" action="/tenant/{{tenant.id}}/harden-now"><button class="danger">HARDEN TENANT NOW</button></form>
+{% endblock %}

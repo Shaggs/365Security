@@ -1,0 +1,5 @@
+{% extends "base.html" %}{% block content %}
+<div class="topline"><div><h1>Automation Needs Attention</h1><p>{{tenant.display_name}}</p></div><a class="button secondary" href="/tenant/{{tenant.id}}/australia-baseline">Back</a></div>
+<div class="notice danger"><b>The baseline was not staged.</b><p>{{error}}</p></div>
+<p>Check delegated Policy.ReadWrite.ConditionalAccess, RoleManagement.Read.Directory and admin consent, then reconnect the tenant with elevated consent.</p>
+{% endblock %}

@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="topline">
+  <div><h1>Conditional Access Baseline Preview</h1><p>{{tenant.display_name}}</p></div>
+  <a class="button secondary" href="/tenant/{{tenant.id}}/remediation">Back</a>
+</div>
+<div class="notice">
+<b>Preview only.</b>
+<p>No policy is created by this screen. The recommended first step is report-only deployment, emergency-access exclusions, What-If testing, sign-in-log review, then controlled enforcement.</p>
+</div>
+<div class="card">
+<h2>Baseline Conditional Access</h2>
+<p><b>Stage 1:</b> Require MFA for normal user access using a report-only policy.</p>
+<p><b>Stage 2:</b> Block legacy authentication using a report-only policy.</p>
+<p><b>Safety:</b> Exclude at least two tested emergency-access accounts before any tenant-wide enforcement.</p>
+<p><b>Validation:</b> Review What-If results and sign-in logs before moving from report-only to enabled.</p>
+</div>
+{% endblock %}

@@ -1,0 +1,7 @@
+{% extends "base.html" %}{% block content %}
+<div class="topline"><div><h1>Australia Baseline Enabled</h1><p>{{tenant.display_name}}</p></div><a class="button secondary" href="/tenant/{{tenant.id}}/remediation">Back</a></div>
+<div class="notice"><b>Conditional Access enforcement is ON.</b></div>
+<table><thead><tr><th>Policy</th><th>Result</th><th>Excluded admins</th><th>New state</th></tr></thead><tbody>{% for p in results %}<tr><td>{{p.name}}</td><td>{{p.result}}</td><td>{{p.excludedAdmins}}</td><td>{{p.newState}}</td></tr>{% endfor %}</tbody></table>
+<div class="actions"><form method="post" action="/tenant/{{tenant.id}}/australia-baseline/disable"><button class="danger">ROLL BACK / DISABLE MSA POLICIES</button></form><form method="post" action="/tenant/{{tenant.id}}/scan"><button>Run security scan now</button></form></div>
+<p class="advisory">Configuration changes are immediate; Secure Score commonly takes 24–48 hours to update.</p>
+{% endblock %}

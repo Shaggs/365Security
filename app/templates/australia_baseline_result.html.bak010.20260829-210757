@@ -1,0 +1,10 @@
+{% extends "base.html" %}{% block content %}
+<div class="topline"><div><h1>Australia Baseline Staged</h1><p>{{tenant.display_name}}</p></div><a class="button secondary" href="/tenant/{{tenant.id}}/remediation">Back</a></div>
+<div class="notice"><b>Automation completed.</b><p>All policies remain report-only.</p></div>
+<div class="metrics"><div><span>Excluded admins</span><b>{{result.excludedAdminCount}}</b></div><div><span>Policies</span><b>{{result.policies|length}}</b></div><div><span>State</span><b>REPORT ONLY</b></div></div>
+<table><thead><tr><th>Object</th><th>Result</th><th>ID</th><th>State</th></tr></thead><tbody>
+<tr><td>{{result.namedLocation.name}}</td><td>{{result.namedLocation.result}}</td><td>{{result.namedLocation.id}}</td><td>AU</td></tr>
+{% for p in result.policies %}<tr><td>{{p.name}}</td><td>{{p.result}}</td><td>{{p.id}}</td><td>{{p.state}}</td></tr>{% endfor %}
+</tbody></table>
+<div class="notice danger"><b>Before enforcement</b><p>Review report-only results. Excluding every admin creates a privileged-access gap; the safer production design is to exclude only dedicated emergency-access accounts and apply stronger controls to normal administrators.</p></div>
+{% endblock %}
