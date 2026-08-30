@@ -26,6 +26,8 @@ REMEDIATION_SCOPES = READ_SCOPES + [
     "https://graph.microsoft.com/Policy.ReadWrite.AuthenticationMethod",
     "https://graph.microsoft.com/Directory.ReadWrite.All",
     "https://graph.microsoft.com/MailboxSettings.ReadWrite",
+    "https://graph.microsoft.com/OrganizationalBranding.ReadWrite.All",
+    "https://graph.microsoft.com/Policy.ReadWrite.DeviceConfiguration",
     "https://graph.microsoft.com/RoleManagement.Read.Directory",
 ]
 

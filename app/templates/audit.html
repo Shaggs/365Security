@@ -1,1 +1,18 @@
-{% extends "base.html" %}{% block content %}<section class="hero"><h1>Immutable audit history</h1></section><table><thead><tr><th>Time</th><th>Actor</th><th>Tenant</th><th>Action</th><th>Target</th><th>Status</th><th>Verification / error</th></tr></thead><tbody>{% for e in events %}<tr><td>{{e.created_at|local_datetime}}</td><td>{{e.actor_user_id or 'SYSTEM'}}</td><td>{{e.tenant_id_fk or '-'}}</td><td>{{e.action}}</td><td>{{e.target_type or ''}} {{e.target_id or ''}}</td><td>{{e.status}}</td><td>{{e.verification_result or e.error_message or ''}}</td></tr>{% endfor %}</tbody></table>{% endblock %}
+
+{% extends "base.html" %}{% block content %}
+<section class="hero"><h1>Audit History</h1><p>Who changed what, for which client, when it happened, and whether verification succeeded.</p></section>
+{% if filters is defined %}<form method="get" class="card improvement-filters">
+<label>Action<input name="action" value="{{filters.action or ''}}" placeholder="V21_FIX_ALL_SAFE"></label>
+<label>Status<select name="status"><option value="">All</option>{% for s in ["SUCCESS","PARTIAL","FAILED","PENDING"] %}<option value="{{s}}" {% if filters.status==s %}selected{% endif %}>{{s}}</option>{% endfor %}</select></label>
+<label>Tenant<select name="tenant_id"><option value="">All</option>{% for t in tenants %}<option value="{{t.id}}" {% if filters.tenant_id==t.id %}selected{% endif %}>{{t.display_name}}</option>{% endfor %}</select></label>
+<label>Actor<select name="actor_id"><option value="">All</option>{% for u in users %}<option value="{{u.id}}" {% if filters.actor_id==u.id %}selected{% endif %}>{{u.display_name}}</option>{% endfor %}</select></label>
+<button>Filter</button><a class="button secondary" href="/admin/audit">Clear</a></form>{% endif %}
+<div class="tablewrap"><table><thead><tr><th>Time</th><th>Actor</th><th>Tenant</th><th>Action</th><th>Status</th><th>Target</th><th>Details</th></tr></thead><tbody>
+{% for e in events %}{% set actor=user_map.get(e.actor_user_id) if user_map is defined else none %}{% set tenant=tenant_map.get(e.tenant_id_fk) if tenant_map is defined else none %}
+<tr><td>{{e.created_at|local_datetime}}</td><td>{% if actor %}<b>{{actor.display_name}}</b><small>{{actor.email}}</small>{% else %}{{e.actor_user_id or 'SYSTEM'}}{% endif %}</td>
+<td>{% if tenant %}<b>{{tenant.display_name}}</b>{% else %}{{e.tenant_id_fk or '-'}}{% endif %}</td><td><span class="pill">{{e.action}}</span></td>
+<td><span class="pill status-{{e.status|lower}}">{{e.status}}</span></td><td>{{e.target_type or ''}}<small>{{e.target_id or ''}}</small></td>
+<td><details><summary>View</summary>{% if e.error_message %}<p><b>Error:</b> {{e.error_message}}</p>{% endif %}{% if e.before_state %}<p><b>Before:</b> <code>{{e.before_state}}</code></p>{% endif %}
+{% if e.requested_state %}<p><b>Requested:</b> <code>{{e.requested_state}}</code></p>{% endif %}{% if e.resulting_state %}<p><b>Result:</b> <code>{{e.resulting_state}}</code></p>{% endif %}
+{% if e.verification_result %}<p><b>Verification:</b> <code>{{e.verification_result}}</code></p>{% endif %}<p><b>Correlation:</b> <code>{{e.correlation_id}}</code></p><p><b>IP:</b> {{e.ip_address or '-'}}</p></details></td></tr>
+{% else %}<tr><td colspan="7">No audit events match.</td></tr>{% endfor %}</tbody></table></div>{% endblock %}

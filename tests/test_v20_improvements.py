@@ -8,11 +8,11 @@ def finding(**kw):
            cost_band="",effort="LOW",user_impact="MEDIUM",risk="HIGH",
            automatable=True,remediation_key="ca_require_mfa",rationale="r",
            implementation="i",license_note="Entra ID P1",
-           raw={"_catalogStatus":"OUTSTANDING","service":"Azure AD"})
+           raw={"_catalogStatus":"OUTSTANDING","service":"Azure AD","title":"Require multi-factor authentication for all users"})
     d.update(kw); return SimpleNamespace(**d)
 
 def test_mfa_classifier_has_safe_handler_and_no_cost_language():
-    row=classify({"title":"Require multi-factor authentication","maxScore":10})
+    row=classify({"title":"Require multi-factor authentication for all users","maxScore":10})
     assert row["automatable"] is True
     assert row["remediation_key"]=="ca_require_mfa"
     assert "$" not in row["license_note"]
@@ -31,4 +31,4 @@ def test_summary_reports_safe_automation():
 def test_improvement_template_uses_licence_not_cost():
     text=open("app/templates/improvements.html").read()
     assert ">Cost<" not in text
-    assert "Licence requirement" in text
+    assert "Licence / prerequisite" in text

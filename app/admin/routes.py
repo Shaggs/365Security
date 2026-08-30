@@ -339,10 +339,20 @@ def system_page(request: Request, db: Session = Depends(get_db)):
 
 
 @router.get("/audit", response_class=HTMLResponse)
-def audit_page(request: Request, db: Session = Depends(get_db)):
+def audit_page(request: Request, action: str = "", status: str = "", tenant_id: int | None = None,
+               actor_id: int | None = None, db: Session = Depends(get_db)):
     admin(request)
-    rows = db.query(AuditEvent).order_by(AuditEvent.created_at.desc()).limit(500).all()
+    q = db.query(AuditEvent)
+    if action: q = q.filter(AuditEvent.action.ilike(f"%{action.strip()}%"))
+    if status: q = q.filter(AuditEvent.status == status)
+    if tenant_id: q = q.filter(AuditEvent.tenant_id_fk == tenant_id)
+    if actor_id: q = q.filter(AuditEvent.actor_user_id == actor_id)
+    rows = q.order_by(AuditEvent.created_at.desc()).limit(500).all()
+    users = db.query(User).order_by(User.display_name).all()
+    tenants = db.query(Tenant).order_by(Tenant.display_name).all()
     return request.app.state.templates.TemplateResponse(
         "audit.html",
-        {"request": request, "events": rows},
+        {"request": request, "events": rows, "users": users, "tenants": tenants,
+         "user_map": {u.id:u for u in users}, "tenant_map": {t.id:t for t in tenants},
+         "filters": {"action": action, "status": status, "tenant_id": tenant_id, "actor_id": actor_id}},
     )

@@ -2,7 +2,7 @@
 {% block content %}
 <div class="topline">
 <div><h1>{{tenant.display_name}}</h1><p>{{tenant.primary_domain or tenant.tenant_id}}</p></div>
-<div class="actions"><a class="button" href="/tenant/{{tenant.id}}/improvements">Microsoft Improvement Actions</a><a class="button secondary" href="/tenant/{{tenant.id}}/reports">Reports</a><a class="button secondary" href="/tenant/{{tenant.id}}/security-ops">Security Operations</a><a class="button danger" href="/tenant/{{tenant.id}}/harden">HARDEN TENANT</a><form method="post" action="/tenant/{{tenant.id}}/scan"><input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}"><button>Run security scan</button></form></div>
+<div class="actions"><a class="button" href="/tenant/{{tenant.id}}/improvements">Security Improvements</a><a class="button secondary" href="/tenant/{{tenant.id}}/reports">Reports</a><a class="button secondary" href="/tenant/{{tenant.id}}/security-ops">Security Operations</a><form method="post" action="/tenant/{{tenant.id}}/scan"><input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}"><button>Run security scan</button></form></div>
 </div>
 
 {% if latest %}
@@ -19,8 +19,8 @@
 <div class="metrics">
 <div><span>Microsoft Secure Score</span><b>{{'%.1f'|format(latest.percent)}}%</b></div>
 <div><span>Points</span><b>{{'%.1f'|format(latest.secure_score)}} / {{'%.1f'|format(latest.max_score)}}</b></div>
-<div><span>Security Readiness</span>{% if readiness.get('score') is not none %}<b>{{'%.1f'|format(readiness.get('score'))}}%</b>{% else %}<b>--</b>{% endif %}</div>
-<div><span>Maturity</span><b>{{readiness.get('maturity','UNKNOWN')}}</b></div>
+<div><span>Security Readiness</span>{% if readiness.get('score') is not none %}<b>{{'%.1f'|format(readiness.get('score'))}}%</b><small>{{readiness.get('maturity','UNKNOWN')}}</small>{% else %}<b>--</b>{% endif %}</div>
+<div><span>Safe Readiness Potential</span>{% if readiness.get('safePotentialScore') is not none %}<b>{{'%.1f'|format(readiness.get('safePotentialScore'))}}%</b><small>+{{'%.1f'|format(readiness.get('safePotentialGain',0))}} verified-safe potential</small>{% else %}<b>--</b>{% endif %}</div>
 </div>
 
 <h2>Tenant intelligence</h2>
@@ -51,16 +51,16 @@
 <div><span><a href="/tenant/{{tenant.id}}/accounts?view=privileged">Privileged active</a></span><b>{{ac.get('privilegedActive',0)}}</b></div>
 </div>
 
-<h2>Low-cost / high-return opportunities</h2>
+<h2>Readiness improvement opportunities</h2>
 {% if qws %}
 <table>
-<thead><tr><th>Risk</th><th>Opportunity</th><th>Cost</th><th>Effort</th><th>Why</th></tr></thead>
+<thead><tr><th>Risk</th><th>Opportunity</th><th>Licence / prerequisite</th><th>Effort</th><th>Why</th></tr></thead>
 <tbody>
 {% for q in qws %}
 <tr>
 <td><span class="pill">{{q.get('severity')}}</span></td>
 <td><b>{{q.get('title')}}</b><small>{{q.get('action')}}</small></td>
-<td>{{q.get('cost')}}</td>
+<td>{{q.get('license','Review tenant requirements')}}</td>
 <td>{{q.get('effort')}}</td>
 <td>{{q.get('detail')}}</td>
 </tr>
@@ -71,57 +71,43 @@
 <div class="empty"><p>No obvious low-cost/high-return opportunities were detected from the currently available evidence.</p></div>
 {% endif %}
 
+<div class="readiness-callout"><div><b>Improve Security Readiness</b><p>The score only rises after a fresh scan verifies the required state. Safe potential excludes controls that still depend on user registration, licensing decisions or device enrolment.</p></div><div class="actions"><a class="button danger" href="/tenant/{{tenant.id}}/harden">HARDEN READINESS</a><a class="button secondary" href="/tenant/{{tenant.id}}/improvements">Review all improvements</a></div></div>
 <h2>Security readiness checks</h2>
 <table>
-<thead><tr><th>Area</th><th>Status</th><th>Assessment</th></tr></thead>
+<thead><tr><th>Area</th><th>Status</th><th>Assessment</th><th>Path</th></tr></thead>
 <tbody>
 {% for c in readiness.get('checks',[]) %}
-<tr><td><b>{{c.get('label')}}</b></td><td><span class="pill">{{c.get('status')}}</span></td><td>{{c.get('detail')}}</td></tr>
+<tr><td><b>{{c.get('label')}}</b></td><td><span class="pill status-{{c.get('status','')|lower}}">{{c.get('status')}}</span></td><td>{{c.get('detail')}}</td><td>{% if c.get('automation') == 'SAFE' %}<a class="button smallbtn danger" href="/tenant/{{tenant.id}}/harden">SAFE HARDEN</a>{% elif c.get('automation') == 'GUIDED' %}<a href="/tenant/{{tenant.id}}/improvements">Guided</a>{% else %}Review{% endif %}</td></tr>
 {% else %}
-<tr><td colspan="3">No tenant intelligence is available yet. Run a new security scan.</td></tr>
+<tr><td colspan="4">No tenant intelligence is available yet. Run a new security scan.</td></tr>
 {% endfor %}
 </tbody>
 </table>
 
 <div class="actions"><a class="button" href="/tenant/{{tenant.id}}/remediation">Open Remediation Center</a>
-<a class="button secondary" target="_blank" href="/tenant/{{tenant.id}}/report/assessment.pdf">Assessment PDF</a><a class="button" target="_blank" href="/tenant/{{tenant.id}}/report/proposal.pdf">Print proposal PDF</a>
-{% if scans|length > 1 %}<a class="button secondary" target="_blank" href="/tenant/{{tenant.id}}/report/completion.pdf">Print completion PDF</a>{% endif %}
+
+
 </div>
 
 <h2>Microsoft Secure Score improvements</h2>
 <table>
-<thead><tr><th>Priority</th><th>Recommendation</th><th>Gain</th><th>Cost</th><th>Effort</th><th>Action</th></tr></thead>
+<thead><tr><th>Priority</th><th>Recommendation</th><th>Score Opportunity</th><th>Licence Requirement</th><th>Effort</th><th>Action</th></tr></thead>
 <tbody>
 {% for f in findings %}
 <tr>
 <td><span class="pill">{{f.priority}}</span></td>
 <td><b>{{f.title}}</b><small>{{f.rationale}}</small></td>
-<td>+{{'%.1f'|format(f.possible_gain)}}</td>
-<td>{{f.cost_band}}</td>
+<td>{% set cs=(f.raw or {}).get('_catalogStatus','') %}{% if f.possible_gain and f.possible_gain > 0 %}<b>+{{'%.1f'|format(f.possible_gain)}}</b>{% elif cs == 'NOT_SCORED' %}<span class="muted">Not currently scored</span>{% elif cs == 'COMPLETE' %}<span class="muted">No current gain</span>{% else %}<span class="muted">No current score gain</span>{% endif %}</td>
+<td>{{f.license_note or 'Confirm tenant licensing'}}</td>
 <td>{{f.effort}}</td>
-<td>{% if f.automatable %}<form method="post" action="/finding/{{f.id}}/apply"><input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}"><button class="smallbtn">Create report-only fix</button></form>{% else %}Review{% endif %}</td>
+<td>{% if f.automatable %}<form method="post" action="/finding/{{f.id}}/apply"><input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}"><button class="smallbtn">SAFE FIX</button></form>{% else %}Review{% endif %}</td>
 </tr>
 {% endfor %}
 </tbody>
 </table>
 
-<h2>Audit trail</h2>
-<table>
-<thead><tr><th>When</th><th>Action</th><th>Status</th><th>Result</th><th></th></tr></thead>
-<tbody>
-{% for c in changes %}
-<tr><td>{{c.created_at|local_datetime}}</td><td>{{c.action_key}}</td><td>{{c.status}}</td><td>{{c.result_message}}</td>
-<td>{% if c.status=='APPLIED' and c.rollback_state %}<form method="post" action="/change/{{c.id}}/rollback"><input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}"><button class="smallbtn danger">Rollback</button></form>{% endif %}</td></tr>
-{% endfor %}
-</tbody>
-</table>
+<h2>Recent audit activity</h2><div class="tablewrap"><table><thead><tr><th>When</th><th>Action</th><th>Status</th><th>Target</th><th>Verification / error</th></tr></thead><tbody>{% for e in audit_events %}<tr><td>{{e.created_at|local_datetime}}</td><td><b>{{e.action}}</b></td><td><span class="pill status-{{e.status|lower}}">{{e.status}}</span></td><td>{{e.target_type or ''}}<small>{{e.target_id or ''}}</small></td><td>{{e.verification_result if e.verification_result else (e.error_message or '')}}</td></tr>{% else %}<tr><td colspan="5">No audit events have been recorded for this tenant yet.</td></tr>{% endfor %}</tbody></table></div><div class="actions"><a class="button secondary" href="/admin/audit?tenant_id={{tenant.id}}">Open full audit history</a></div>{% if changes %}<h2>Change / rollback history</h2><table><thead><tr><th>When</th><th>Action</th><th>Status</th><th>Result</th><th></th></tr></thead><tbody>{% for c in changes %}<tr><td>{{c.created_at|local_datetime}}</td><td>{{c.action_key}}</td><td>{{c.status}}</td><td>{{c.result_message}}</td><td>{% if c.status=='APPLIED' and c.rollback_state %}<form method="post" action="/change/{{c.id}}/rollback"><input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}"><button class="smallbtn danger">Rollback</button></form>{% endif %}</td></tr>{% endfor %}</tbody></table>{% endif %}
 
-<h2>Email report</h2>
-<form class="emailform" method="post" action="/tenant/{{tenant.id}}/report/email"><input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}">
-<input type="email" name="to_addr" placeholder="customer@example.com" value="{{tenant.customer_email}}" required>
-<select name="report_type"><option value="proposal">Proposal</option><option value="completion">Completion</option></select>
-<button>Email PDF</button>
-</form>
 
 <p style="margin-top:25px;font-size:12px;opacity:.7;"><b>Offboarding logic:</b> blocked retained accounts are not treated as licensing failures. A blocked account retaining a licence is flagged for review, and a blocked account retaining an admin role is a security failure. Shared-mailbox conversion is not assumed unless it can be verified from an Exchange-capable source.</p>
 <p style="margin-top:10px;font-size:12px;opacity:.7;">Security Readiness is an advisory assessment generated by M365 Security Advisor and is separate from Microsoft Secure Score. Unknown or inaccessible controls are not treated as failures.</p>

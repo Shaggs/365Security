@@ -37,3 +37,13 @@ button[disabled]{opacity:.45;cursor:not-allowed}
 .sticky-actions{position:sticky;top:0;z-index:5;background:#fff;padding:10px 0;border-bottom:1px solid #e5e7eb}
 .status-complete,.status-not_scored{opacity:.65}
 .status-outstanding,.status-partial{font-weight:700}
+/* V20.2 posture / audit cleanup */
+.readiness-callout{display:flex;justify-content:space-between;gap:20px;align-items:center;padding:18px;margin:18px 0;border:1px solid #d9e2ec;border-radius:12px;background:#f8fafc}.readiness-callout p{margin:.35rem 0 0;max-width:760px}.filterbar{display:grid;grid-template-columns:2fr 1fr 1.5fr 1.5fr auto auto;gap:10px;align-items:end}.filterbar label{display:grid;gap:5px}.audit-table details{max-width:520px}.audit-table code{white-space:pre-wrap;overflow-wrap:anywhere}.muted{opacity:.65}.metrics small,table small{display:block;margin-top:4px;opacity:.72}@media(max-width:900px){.filterbar{grid-template-columns:1fr 1fr}.readiness-callout{display:block}.readiness-callout .actions{margin-top:12px}}
+
+/* V21 remediation platform */
+.posture-grid{grid-template-columns:repeat(auto-fit,minmax(190px,1fr))}
+.mode-auto{font-weight:800}.mode-confirm,.mode-configure{font-weight:700}.mode-guided{opacity:.85}
+.improvement-table td{vertical-align:top}.improvement-table details{margin-top:6px}
+.improvement-table small{display:block;margin-top:4px;opacity:.72}
+.sticky-actions{position:sticky;top:0;z-index:5;background:#fff;padding:10px 0;border-bottom:1px solid #e5e7eb}
+.muted{opacity:.65}

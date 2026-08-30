@@ -10,7 +10,13 @@ ACTIONS = (
  (re.compile(r"/australia-baseline/enforce$"),"CONDITIONAL_ACCESS_ENFORCE"),
  (re.compile(r"/australia-baseline/disable$"),"CONDITIONAL_ACCESS_DISABLE"),
  (re.compile(r"/security-ops/exchange/.+/disable$"),"EXCHANGE_CHANGE"),
- (re.compile(r"/harden-now$"),"HARDENING"))
+ (re.compile(r"/improvements/apply-selected$"),"IMPROVEMENT_APPLY"),
+ (re.compile(r"/harden-now$"),"HARDENING"),
+ (re.compile(r"/reports/(assessment|proposal|completion)$"),"REPORT_GENERATE"),
+ (re.compile(r"/admin/smtp/test$"),"SMTP_TEST"),
+ (re.compile(r"/admin/smtp$"),"SMTP_UPDATE"),
+ (re.compile(r"/admin/users"),"USER_ADMIN"),
+ (re.compile(r"/admin/sessions/.+/revoke$"),"SESSION_REVOKE"))
 
 def action_for(path):
     for pattern, action in ACTIONS:

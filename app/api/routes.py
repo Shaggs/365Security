@@ -5,13 +5,14 @@ from fastapi.responses import RedirectResponse, HTMLResponse, Response
 from sqlalchemy.orm import Session, object_session
 from app.core.db import get_db
 from app.core.models import Tenant, Scan, Finding, Change
-from app.core.security_models import Operation
+from app.core.security_models import Operation, AuditEvent
 from app.audit.service import record
 from app.core.crypto import encrypt, decrypt
 from app.core.config import settings
 from app.graph.auth import client, auth_url, READ_SCOPES, REMEDIATION_SCOPES
 from app.services.scanner import scan_tenant
 from app.services.one_click_harden import harden, apply_actions
+from app.services.remediation_engine import execute_findings, plan_for_finding
 from app.services.improvement_actions import build_view
 from app.services.security_ops_actions import action_center_inventory, disable_exchange_rule
 from app.services.security_ops import posture
@@ -87,7 +88,8 @@ def tenant_page(tenant_id:int, request:Request, db:Session=Depends(get_db)):
     scans=db.query(Scan).filter_by(tenant_id_fk=t.id).order_by(Scan.created_at.desc()).all(); latest=scans[0] if scans else None
     findings=db.query(Finding).filter_by(scan_id=latest.id).order_by(Finding.possible_gain.desc()).all() if latest else []
     changes=db.query(Change).filter_by(tenant_id_fk=t.id).order_by(Change.created_at.desc()).limit(20).all()
-    return request.app.state.templates.TemplateResponse("tenant.html", {"request":request,"tenant":t,"latest":latest,"scans":scans,"findings":findings,"changes":changes})
+    audit_events=db.query(AuditEvent).filter(AuditEvent.tenant_id_fk==t.id).order_by(AuditEvent.created_at.desc()).limit(30).all()
+    return request.app.state.templates.TemplateResponse("tenant.html", {"request":request,"tenant":t,"latest":latest,"scans":scans,"findings":findings,"changes":changes,"audit_events":audit_events})
 
 @router.post("/tenant/{tenant_id}/scan")
 async def run_scan(tenant_id:int, request:Request, db:Session=Depends(get_db)):
@@ -369,60 +371,73 @@ def improvement_actions(tenant_id:int, request:Request, status:str="", category:
          "summary":summary,"filters":{"status":status,"category":category,"automation":automation}})
 
 @router.post("/tenant/{tenant_id}/improvements/apply-selected", response_class=HTMLResponse)
-async def apply_selected_improvements(tenant_id:int, request:Request,
-                                      selected:list[int]=Form(default=[]),
-                                      db:Session=Depends(get_db)):
+async def apply_selected_improvements(tenant_id:int, request:Request, selected:list[int]=Form(default=[]), db:Session=Depends(get_db)):
     t=db.get(Tenant,tenant_id)
     if not t: raise HTTPException(404,"Tenant not found")
     before=db.query(Scan).filter(Scan.tenant_id_fk==t.id).order_by(Scan.created_at.desc()).first()
     if not before: raise HTTPException(409,"Run and review a security scan first")
-    fs=(db.query(Finding).filter(Finding.id.in_(selected),Finding.scan_id==before.id).all()
-        if selected else [])
-    keys=[]
-    for f in fs:
-        if f.automatable and f.remediation_key and f.remediation_key not in keys:
-            keys.append(f.remediation_key)
-    if not keys: raise HTTPException(400,"Select at least one SAFE FIX improvement action")
+    fs=(db.query(Finding).filter(Finding.id.in_(selected),Finding.scan_id==before.id).all() if selected else [])
+    if not fs: raise HTTPException(400,"Select at least one executable improvement")
+    plans=[plan_for_finding(f) for f in fs]
+    executable=[x for x in plans if x.get("mode") in {"AUTO","CONFIRM"} and x.get("handler")]
+    if not executable: raise HTTPException(400,"Selected recommendations do not have executable handlers")
     token=token_for(t,elevated=True)
     if not token: return RedirectResponse(f"/auth/login?elevated=true&tenant={t.tenant_id}",303)
-    op=Operation(correlation_id=str(uuid.uuid4()),tenant_id_fk=t.id,
-        actor_user_id=request.state.user.id,operation_type="HARDENING",status="PENDING",
-        target_type="TENANT",target_id=str(t.id),
-        requested_state={"workflow":"MICROSOFT_IMPROVEMENT_ACTIONS","actions":keys,
-                         "finding_ids":[f.id for f in fs]},before_scan_id=before.id)
+    op=Operation(correlation_id=str(uuid.uuid4()),tenant_id_fk=t.id,actor_user_id=request.state.user.id,
+        operation_type="REMEDIATION",status="PENDING",target_type="TENANT",target_id=str(t.id),
+        requested_state={"workflow":"V21_SELECTED_REMEDIATION","finding_ids":[f.id for f in fs],
+                         "handlers":[x.get("handler") for x in executable]},before_scan_id=before.id)
     db.add(op); db.commit()
-    try:
-        payload=await apply_actions(token,keys,include_geo=False)
-        after=await scan_tenant(db,t,token,scan_type="POST_HARDENING",
-            initiated_by_user_id=request.state.user.id,operation_id=op.id)
-        op.after_scan_id=after.id; op.status="SUCCESS"; op.completed_at=datetime.now(timezone.utc)
-        record(db,action="HARDENING_SELECTED",status="SUCCESS",
-            actor_user_id=request.state.user.id,tenant_id=t.id,operation_id=op.id,
-            correlation_id=op.correlation_id,target_type="TENANT",target_id=t.id,
-            requested=op.requested_state,resulting=payload,
-            verification={"post_scan_id":after.id,"before_secure_score":before.percent,
-                          "after_secure_score":after.percent},
-            ip_address=request.state.client_ip,user_agent=request.headers.get("user-agent"))
-        db.commit()
-    except Exception as e:
-        op.status="FAILED"; op.completed_at=datetime.now(timezone.utc)
-        record(db,action="HARDENING_SELECTED",status="FAILED",
-            actor_user_id=request.state.user.id,tenant_id=t.id,operation_id=op.id,
-            correlation_id=op.correlation_id,target_type="TENANT",target_id=t.id,
-            requested=op.requested_state,error=e,ip_address=request.state.client_ip,
-            user_agent=request.headers.get("user-agent"))
-        db.commit()
-        return request.app.state.templates.TemplateResponse("australia_enforcement_error.html",
-            {"request":request,"tenant":t,"error":str(e)},status_code=502)
-    return request.app.state.templates.TemplateResponse("harden_done.html",
-        {"request":request,"tenant":t,"payload":payload})
+    payload=await execute_findings(token,fs,include_confirm=True)
+    after=await scan_tenant(db,t,token,scan_type="POST_HARDENING",initiated_by_user_id=request.state.user.id,operation_id=op.id)
+    op.after_scan_id=after.id; op.status="SUCCESS" if payload["failed"]==0 else ("PARTIAL" if payload["succeeded"] else "FAILED")
+    op.completed_at=datetime.now(timezone.utc)
+    record(db,action="V21_REMEDIATION_SELECTED",status=op.status,actor_user_id=request.state.user.id,tenant_id=t.id,
+        operation_id=op.id,correlation_id=op.correlation_id,target_type="TENANT",target_id=t.id,requested=op.requested_state,
+        resulting=payload,verification={"post_scan_id":after.id,"before_secure_score":before.percent,"after_secure_score":after.percent},
+        ip_address=request.state.client_ip,user_agent=request.headers.get("user-agent"))
+    db.commit()
+    return request.app.state.templates.TemplateResponse("harden_done.html",{"request":request,"tenant":t,"payload":payload})
+
+@router.post("/tenant/{tenant_id}/improvements/fix-all-safe", response_class=HTMLResponse)
+async def fix_all_safe_improvements(tenant_id:int, request:Request, db:Session=Depends(get_db)):
+    t=db.get(Tenant,tenant_id)
+    if not t: raise HTTPException(404,"Tenant not found")
+    before=db.query(Scan).filter(Scan.tenant_id_fk==t.id).order_by(Scan.created_at.desc()).first()
+    if not before: raise HTTPException(409,"Run a security scan first")
+    findings=db.query(Finding).filter(Finding.scan_id==before.id).all()
+    selected=[]
+    for f in findings:
+        p=plan_for_finding(f)
+        if p.get("mode")=="AUTO" and p.get("safe_for_fix_all") and p.get("status") in {"OUTSTANDING","PARTIAL"} and p.get("handler"):
+            selected.append(f)
+    if not selected: raise HTTPException(409,"No applicable safe one-click fixes are available in the latest scan")
+    token=token_for(t,elevated=True)
+    if not token: return RedirectResponse(f"/auth/login?elevated=true&tenant={t.tenant_id}",303)
+    plans=[plan_for_finding(f) for f in selected]
+    op=Operation(correlation_id=str(uuid.uuid4()),tenant_id_fk=t.id,actor_user_id=request.state.user.id,
+        operation_type="HARDENING",status="PENDING",target_type="TENANT",target_id=str(t.id),
+        requested_state={"workflow":"V21_FIX_ALL_SAFE","finding_ids":[f.id for f in selected],
+                         "handlers":[p["handler"] for p in plans]},before_scan_id=before.id)
+    db.add(op); db.commit()
+    payload=await execute_findings(token,selected,include_confirm=False)
+    after=await scan_tenant(db,t,token,scan_type="POST_HARDENING",initiated_by_user_id=request.state.user.id,operation_id=op.id)
+    op.after_scan_id=after.id; op.status="SUCCESS" if payload["failed"]==0 else ("PARTIAL" if payload["succeeded"] else "FAILED")
+    op.completed_at=datetime.now(timezone.utc)
+    record(db,action="V21_FIX_ALL_SAFE",status=op.status,actor_user_id=request.state.user.id,tenant_id=t.id,
+        operation_id=op.id,correlation_id=op.correlation_id,target_type="TENANT",target_id=t.id,requested=op.requested_state,
+        resulting=payload,verification={"post_scan_id":after.id,"before_secure_score":before.percent,"after_secure_score":after.percent},
+        ip_address=request.state.client_ip,user_agent=request.headers.get("user-agent"))
+    db.commit()
+    return request.app.state.templates.TemplateResponse("harden_done.html",{"request":request,"tenant":t,"payload":payload})
 
 
-@router.get("/tenant/{tenant_id}/harden", response_class=HTMLResponse)
+@router.get("/tenant/{tenant_id}/harden")
 def harden_preview(tenant_id:int, request:Request, db:Session=Depends(get_db)):
     t=db.get(Tenant,tenant_id)
     if not t: raise HTTPException(404,"Tenant not found")
-    return request.app.state.templates.TemplateResponse("harden.html",{"request":request,"tenant":t})
+    return RedirectResponse(f"/tenant/{t.id}/improvements?automation=safe",303)
+
 
 @router.post("/tenant/{tenant_id}/harden-now", response_class=HTMLResponse)
 async def harden_now(tenant_id:int, request:Request, db:Session=Depends(get_db)):
