@@ -29,3 +29,11 @@ button[disabled]{opacity:.45;cursor:not-allowed}
 .sticky-actions{position:sticky;top:0;z-index:5;background:#fff;padding:10px 0;border-bottom:1px solid #e5e7eb}
 .status-complete,.status-not_scored{opacity:.65}
 .status-outstanding,.status-partial{font-weight:700}
+/* V20 Microsoft Improvement Actions */
+.improvement-filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;align-items:end;margin:16px 0}
+.improvement-filters label{display:grid;gap:5px}
+.improvement-table small{display:block;opacity:.72;margin-top:4px}
+.improvement-table details{margin-top:6px}
+.sticky-actions{position:sticky;top:0;z-index:5;background:#fff;padding:10px 0;border-bottom:1px solid #e5e7eb}
+.status-complete,.status-not_scored{opacity:.65}
+.status-outstanding,.status-partial{font-weight:700}
