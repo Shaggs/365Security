@@ -38,5 +38,6 @@ def _build(title, tenant, scan, findings, changes=None, after_scan=None):
     doc.build(story)
     out.seek(0); return out.getvalue()
 
+def assessment_pdf(tenant, scan, findings): return _build("Microsoft 365 Security Assessment Report", tenant, scan, findings)
 def proposal_pdf(tenant, scan, findings): return _build("Microsoft 365 Security Improvement Proposal", tenant, scan, findings)
 def completion_pdf(tenant, before_scan, after_scan, findings, changes): return _build("Microsoft 365 Security Remediation Report", tenant, before_scan, findings, changes=changes, after_scan=after_scan)

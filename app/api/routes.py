@@ -1,9 +1,12 @@
-import json, secrets, msal
+import json, secrets, msal, uuid
+from datetime import datetime, timezone
 from fastapi import APIRouter, Request, Depends, HTTPException, Form
 from fastapi.responses import RedirectResponse, HTMLResponse, Response
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, object_session
 from app.core.db import get_db
 from app.core.models import Tenant, Scan, Finding, Change
+from app.core.security_models import Operation
+from app.audit.service import record
 from app.core.crypto import encrypt, decrypt
 from app.core.config import settings
 from app.graph.auth import client, auth_url, READ_SCOPES, REMEDIATION_SCOPES
@@ -33,6 +36,10 @@ def token_for(tenant, elevated=False):
     if not accounts: return None
     scopes = REMEDIATION_SCOPES if elevated else READ_SCOPES
     result = app.acquire_token_silent(scopes, account=accounts[0])
+    if cache.has_state_changed:
+        tenant.token_cache_enc=encrypt(cache.serialize())
+        db=object_session(tenant)
+        if db: db.commit()
     return result.get("access_token") if result else None
 
 @router.get("/", response_class=HTMLResponse)
@@ -82,16 +89,29 @@ def tenant_page(tenant_id:int, request:Request, db:Session=Depends(get_db)):
     return request.app.state.templates.TemplateResponse("tenant.html", {"request":request,"tenant":t,"latest":latest,"scans":scans,"findings":findings,"changes":changes})
 
 @router.post("/tenant/{tenant_id}/scan")
-async def run_scan(tenant_id:int, db:Session=Depends(get_db)):
-    t=db.get(Tenant,tenant_id); token=token_for(t)
-    if not token: return RedirectResponse("/auth/login",303)
-    await scan_tenant(db,t,token); return RedirectResponse(f"/tenant/{t.id}",303)
+async def run_scan(tenant_id:int, request:Request, db:Session=Depends(get_db)):
+    t=db.get(Tenant,tenant_id)
+    if not t: raise HTTPException(404,"Tenant not found")
+    token=token_for(t)
+    if not token: return RedirectResponse(f"/auth/login?tenant={t.tenant_id}",303)
+    await scan_tenant(db,t,token,scan_type="MANUAL",initiated_by_user_id=request.state.user.id)
+    return RedirectResponse(f"/tenant/{t.id}",303)
 
 @router.post("/finding/{finding_id}/apply")
-async def remediate(finding_id:int, db:Session=Depends(get_db)):
-    f=db.get(Finding,finding_id); t=f.scan.tenant; token=token_for(t,elevated=True)
-    if not token: return RedirectResponse("/auth/login?elevated=true",303)
-    await apply(db,t,f,token); return RedirectResponse(f"/tenant/{t.id}",303)
+async def remediate(finding_id:int, request:Request, db:Session=Depends(get_db)):
+    f=db.get(Finding,finding_id)
+    if not f: raise HTTPException(404,"Finding not found")
+    t=f.scan.tenant; token=token_for(t,elevated=True)
+    if not token: return RedirectResponse(f"/auth/login?elevated=true&tenant={t.tenant_id}",303)
+    op=Operation(correlation_id=str(uuid.uuid4()),tenant_id_fk=t.id,actor_user_id=request.state.user.id,operation_type="REMEDIATION",status="PENDING",target_type="FINDING",target_id=str(f.id),requested_state={"action_key":f.remediation_key},before_scan_id=f.scan_id)
+    db.add(op); db.commit()
+    change=await apply(db,t,f,token,requested_by=request.state.user.email); change.operation_id=op.id
+    if change.status=="APPLIED":
+        after=await scan_tenant(db,t,token,scan_type="POST_HARDENING",initiated_by_user_id=request.state.user.id,operation_id=op.id); op.after_scan_id=after.id; op.status="SUCCESS"
+    else: op.status="FAILED"
+    op.completed_at=datetime.now(timezone.utc)
+    record(db,action="REMEDIATION",status=op.status,actor_user_id=request.state.user.id,tenant_id=t.id,operation_id=op.id,correlation_id=op.correlation_id,target_type="FINDING",target_id=f.id,before=change.before_state,requested=op.requested_state,resulting=change.after_state,verification={"post_scan_id":op.after_scan_id},error=change.result_message if op.status=="FAILED" else None,ip_address=request.state.client_ip,user_agent=request.headers.get("user-agent")); db.commit()
+    return RedirectResponse(f"/tenant/{t.id}",303)
 
 @router.post("/change/{change_id}/rollback")
 async def undo(change_id:int, db:Session=Depends(get_db)):
@@ -256,7 +276,7 @@ async def australia_enforce(tenant_id:int, request:Request, db:Session=Depends(g
         )
     return request.app.state.templates.TemplateResponse(
         "australia_enforced.html",
-        {"request":request,"tenant":t,"payload":payload}
+        {"request":request,"tenant":t,"payload":results}
     )
 
 @router.post("/tenant/{tenant_id}/australia-baseline/disable", response_class=HTMLResponse)
@@ -276,7 +296,7 @@ async def australia_disable(tenant_id:int, request:Request, db:Session=Depends(g
         )
     return request.app.state.templates.TemplateResponse(
         "australia_disabled.html",
-        {"request":request,"tenant":t,"payload":payload}
+        {"request":request,"tenant":t,"payload":results}
     )
 
 
@@ -356,9 +376,18 @@ def harden_preview(tenant_id:int, request:Request, db:Session=Depends(get_db)):
 async def harden_now(tenant_id:int, request:Request, db:Session=Depends(get_db)):
     t=db.get(Tenant,tenant_id)
     if not t: raise HTTPException(404,"Tenant not found")
+    before=db.query(Scan).filter(Scan.tenant_id_fk==t.id).order_by(Scan.created_at.desc()).first()
+    if not before: raise HTTPException(409,"Run and review a pre-hardening scan first")
     token=token_for(t,elevated=True)
     if not token: return RedirectResponse(f"/auth/login?elevated=true&tenant={t.tenant_id}",303)
-    try: payload=await harden(token)
-    except Exception as e: return request.app.state.templates.TemplateResponse("australia_enforcement_error.html",{"request":request,"tenant":t,"error":str(e)})
-    await scan_tenant(db, t, token)
+    op=Operation(correlation_id=str(uuid.uuid4()),tenant_id_fk=t.id,actor_user_id=request.state.user.id,operation_type="HARDENING",status="PENDING",target_type="TENANT",target_id=str(t.id),requested_state={"workflow":"AUSTRALIA_BASELINE"},before_scan_id=before.id)
+    db.add(op); db.commit()
+    try:
+        payload=await harden(token)
+        after=await scan_tenant(db,t,token,scan_type="POST_HARDENING",initiated_by_user_id=request.state.user.id,operation_id=op.id)
+        op.after_scan_id=after.id; op.status="SUCCESS"; op.completed_at=datetime.now(timezone.utc)
+        record(db,action="HARDENING",status="SUCCESS",actor_user_id=request.state.user.id,tenant_id=t.id,operation_id=op.id,correlation_id=op.correlation_id,target_type="TENANT",target_id=t.id,requested=op.requested_state,resulting=payload,verification={"post_scan_id":after.id},ip_address=request.state.client_ip,user_agent=request.headers.get("user-agent")); db.commit()
+    except Exception as e:
+        op.status="FAILED"; op.completed_at=datetime.now(timezone.utc); record(db,action="HARDENING",status="FAILED",actor_user_id=request.state.user.id,tenant_id=t.id,operation_id=op.id,correlation_id=op.correlation_id,target_type="TENANT",target_id=t.id,requested=op.requested_state,error=e,ip_address=request.state.client_ip,user_agent=request.headers.get("user-agent")); db.commit()
+        return request.app.state.templates.TemplateResponse("australia_enforcement_error.html",{"request":request,"tenant":t,"error":str(e)},status_code=502)
     return request.app.state.templates.TemplateResponse("harden_done.html",{"request":request,"tenant":t,"payload":payload})

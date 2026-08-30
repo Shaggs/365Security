@@ -38,7 +38,7 @@
   <td>{{"Enabled" if x.enabled else "Disabled"}}</td>
   <td>
     {% if x.enabled %}
-    <form method="post" action="/tenant/{{tenant.id}}/security-ops/exchange/{{x.user_id}}/{{x.rule_id}}/disable">
+    <form method="post" action="/tenant/{{tenant.id}}/security-ops/exchange/{{x.user_id}}/{{x.rule_id}}/disable"><input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}">
       <button class="danger">Disable + Verify</button>
     </form>
     {% else %}

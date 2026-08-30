@@ -44,3 +44,6 @@ temp/
 # Token/cache files
 *token*
 *cache*
+
+backups/
+.initial-admin-credentials

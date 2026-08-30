@@ -1,15 +1,21 @@
 from sqlalchemy.orm import Session
+import hashlib, json
+from datetime import datetime, timezone
 
 from app.core.models import Tenant, Scan, Finding
 from app.graph.client import GraphClient
 from app.services.recommendations import classify
 from app.services.tenant_intelligence import collect_tenant_intelligence
+from app.core.security_models import ScanMetadata
 
 
 async def scan_tenant(
     db: Session,
     tenant: Tenant,
     token: str,
+    scan_type: str = "MANUAL",
+    initiated_by_user_id: int | None = None,
+    operation_id: int | None = None,
 ) -> Scan:
     g = GraphClient(token)
 
@@ -300,6 +306,9 @@ async def scan_tenant(
         "tenantIntelligence": intelligence,
     }
 
+    db.flush()
+    canonical = json.dumps({"id": scan.id, "tenant_id": tenant.id, "score": current, "max": max_score, "percent": percent, "payload": scan.payload}, sort_keys=True, separators=(",", ":"), default=str)
+    db.add(ScanMetadata(scan_id=scan.id, scan_type=scan_type, status="SUCCESS", initiated_by_user_id=initiated_by_user_id, operation_id=operation_id, schema_version=1, snapshot_hash=hashlib.sha256(canonical.encode()).hexdigest(), completed_at=datetime.now(timezone.utc)))
     db.commit()
     db.refresh(scan)
 

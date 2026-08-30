@@ -8,5 +8,5 @@
 <p><b>Legacy auth:</b> block legacy authentication for included normal users.</p>
 <p><b>Admins:</b> exclude all detected admin users from all three policies.</p>
 <p><b>State:</b> Report-only.</p>
-<form method="post" action="/tenant/{{tenant.id}}/australia-baseline/stage"><button>Stage Australia Baseline</button></form>
+<form method="post" action="/tenant/{{tenant.id}}/australia-baseline/stage"><input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}"><button>Stage Australia Baseline</button></form>
 </div>{% endblock %}

@@ -1,3 +1,4 @@
+import asyncio
 import httpx
 GRAPH="https://graph.microsoft.com/v1.0"
 NAMES=["MSA - GEO - Block Outside Australia","MSA - MFA - Require MFA","MSA - LEGACY - Block Legacy Authentication"]
@@ -21,11 +22,17 @@ async def get_security_defaults(token):
     return await req(token,"GET","/policies/identitySecurityDefaultsEnforcementPolicy")
 
 async def set_security_defaults(token,enabled):
-    await req(token,"PATCH","/policies/identitySecurityDefaultsEnforcementPolicy",{"isEnabled":bool(enabled)})
-    chk=await get_security_defaults(token)
-    if bool(chk.get("isEnabled")) != bool(enabled):
-        raise HardenError(f"Security Defaults verification failed: expected {enabled}, got {chk.get('isEnabled')}")
-    return chk
+    expected=bool(enabled)
+    await req(token,"PATCH","/policies/identitySecurityDefaultsEnforcementPolicy",{"isEnabled":expected})
+    observed=None
+    for attempt in range(15):
+        chk=await get_security_defaults(token)
+        observed=bool(chk.get("isEnabled"))
+        if observed == expected:
+            return chk
+        if attempt < 14:
+            await asyncio.sleep(2)
+    raise HardenError(f"Security Defaults verification timed out: expected {expected}, last observed {observed}")
 
 async def managed_policies(token):
     rows=(await req(token,"GET","/identity/conditionalAccess/policies")).get("value",[])

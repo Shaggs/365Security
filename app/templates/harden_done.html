@@ -5,5 +5,5 @@
 {% for x in payload.results %}<tr><td>{{x.item}}</td><td>{{x.before}}</td><td><b>{{x.after}}</b></td><td><b>{{x.verified}}</b></td><td>{{x.reason}}</td></tr>{% endfor %}
 </tbody></table>
 <div class="notice"><b>Live hardening is active.</b><p>Every setting above was read back from Microsoft Graph after the write.</p></div>
-<div class="actions"><form method="post" action="/tenant/{{tenant.id}}/scan"><button>Rescan Tenant</button></form><a class="button secondary" href="/tenant/{{tenant.id}}">Assessment</a></div>
+<div class="actions"><form method="post" action="/tenant/{{tenant.id}}/scan"><input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}"><button>Rescan Tenant</button></form><a class="button secondary" href="/tenant/{{tenant.id}}">Assessment</a></div>
 {% endblock %}

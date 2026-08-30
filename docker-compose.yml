@@ -31,6 +31,16 @@ services:
       timeout: 5s
       retries: 3
 
+  migrate:
+    build: .
+    profiles: ["tools"]
+    env_file: .env
+    depends_on:
+      db:
+        condition: service_healthy
+    command: ["alembic", "upgrade", "head"]
+    restart: "no"
+
 volumes:
   pgdata:
   reports:

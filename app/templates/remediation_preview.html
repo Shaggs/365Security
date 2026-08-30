@@ -17,7 +17,7 @@
 <p><b>Why:</b> {{item.detail}}</p>
 <p><b>Implementation:</b> {{item.action}}</p>
 {% if finding %}
-<form method="post" action="/finding/{{finding.id}}/apply">
+<form method="post" action="/finding/{{finding.id}}/apply"><input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}">
   <button>Create staged / report-only fix</button>
 </form>
 {% endif %}

@@ -1,5 +1,6 @@
 {% extends "base.html" %}{% block content %}
 <section class="hero"><h1>Security Operations</h1><p>{{tenant.display_name}} — Exchange, SharePoint, Intune and OAuth posture.</p></section>
+<div class="actions"><a class="button secondary" href="/tenant/{{tenant.id}}">Back to assessment</a></div>
 <div class="metrics">
 <div><span>External forward rules</span><b>{{p.exchange.forwardingRules|length}}</b></div>
 <div><span>SharePoint sites</span><b>{{p.sharepoint.siteCount}}</b></div>

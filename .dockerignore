@@ -1,0 +1,14 @@
+.env
+.git
+__pycache__
+*.pyc
+.pytest_cache
+*.bak*
+hotfix-*.sh
+repair-*.sh
+HOTFIX-*.txt
+reports/*.pdf
+data/
+
+backups/
+.initial-admin-credentials

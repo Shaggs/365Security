@@ -2,7 +2,7 @@
 {% block content %}
 <div class="topline">
 <div><h1>{{tenant.display_name}}</h1><p>{{tenant.primary_domain or tenant.tenant_id}}</p></div>
-<div class="actions"><a class="button secondary" href="/tenant/{{tenant.id}}/security-ops">Security Operations</a><a class="button danger" href="/tenant/{{tenant.id}}/harden">HARDEN TENANT</a><form method="post" action="/tenant/{{tenant.id}}/scan"><button>Run security scan</button></form></div>
+<div class="actions"><a class="button secondary" href="/tenant/{{tenant.id}}/security-ops">Security Operations</a><a class="button danger" href="/tenant/{{tenant.id}}/harden">HARDEN TENANT</a><form method="post" action="/tenant/{{tenant.id}}/scan"><input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}"><button>Run security scan</button></form></div>
 </div>
 
 {% if latest %}
@@ -84,7 +84,7 @@
 </table>
 
 <div class="actions"><a class="button" href="/tenant/{{tenant.id}}/remediation">Open Remediation Center</a>
-<a class="button" target="_blank" href="/tenant/{{tenant.id}}/report/proposal.pdf">Print proposal PDF</a>
+<a class="button secondary" target="_blank" href="/tenant/{{tenant.id}}/report/assessment.pdf">Assessment PDF</a><a class="button" target="_blank" href="/tenant/{{tenant.id}}/report/proposal.pdf">Print proposal PDF</a>
 {% if scans|length > 1 %}<a class="button secondary" target="_blank" href="/tenant/{{tenant.id}}/report/completion.pdf">Print completion PDF</a>{% endif %}
 </div>
 
@@ -99,7 +99,7 @@
 <td>+{{'%.1f'|format(f.possible_gain)}}</td>
 <td>{{f.cost_band}}</td>
 <td>{{f.effort}}</td>
-<td>{% if f.automatable %}<form method="post" action="/finding/{{f.id}}/apply"><button class="smallbtn">Create report-only fix</button></form>{% else %}Review{% endif %}</td>
+<td>{% if f.automatable %}<form method="post" action="/finding/{{f.id}}/apply"><input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}"><button class="smallbtn">Create report-only fix</button></form>{% else %}Review{% endif %}</td>
 </tr>
 {% endfor %}
 </tbody>
@@ -111,13 +111,13 @@
 <tbody>
 {% for c in changes %}
 <tr><td>{{c.created_at|local_datetime}}</td><td>{{c.action_key}}</td><td>{{c.status}}</td><td>{{c.result_message}}</td>
-<td>{% if c.status=='APPLIED' and c.rollback_state %}<form method="post" action="/change/{{c.id}}/rollback"><button class="smallbtn danger">Rollback</button></form>{% endif %}</td></tr>
+<td>{% if c.status=='APPLIED' and c.rollback_state %}<form method="post" action="/change/{{c.id}}/rollback"><input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}"><button class="smallbtn danger">Rollback</button></form>{% endif %}</td></tr>
 {% endfor %}
 </tbody>
 </table>
 
 <h2>Email report</h2>
-<form class="emailform" method="post" action="/tenant/{{tenant.id}}/report/email">
+<form class="emailform" method="post" action="/tenant/{{tenant.id}}/report/email"><input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}">
 <input type="email" name="to_addr" placeholder="customer@example.com" value="{{tenant.customer_email}}" required>
 <select name="report_type"><option value="proposal">Proposal</option><option value="completion">Completion</option></select>
 <button>Email PDF</button>

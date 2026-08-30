@@ -3,6 +3,6 @@
 <div class="notice danger"><b>This will enforce Conditional Access.</b><p>The three MSA policies will switch from report-only to enabled. Included users will be blocked outside Australia, required to use MFA, and blocked from legacy authentication.</p></div>
 <div class="metrics"><div><span>Policies found</span><b>{{status|selectattr('present')|list|length}} / 3</b></div><div><span>Admin exclusions</span><b>{{status|sum(attribute='excludedAdmins')}}</b></div><div><span>Target</span><b>ENABLED</b></div><div><span>Rollback</span><b>AVAILABLE</b></div></div>
 <table><thead><tr><th>Policy</th><th>Present</th><th>State</th><th>Excluded admins</th></tr></thead><tbody>{% for p in status %}<tr><td>{{p.name}}</td><td>{{"Yes" if p.present else "NO"}}</td><td>{{p.state}}</td><td>{{p.excludedAdmins}}</td></tr>{% endfor %}</tbody></table>
-<form method="post" action="/tenant/{{tenant.id}}/australia-baseline/enforce"><button class="danger">ENABLE AUSTRALIA BASELINE</button></form>
+<form method="post" action="/tenant/{{tenant.id}}/australia-baseline/enforce"><input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}"><button class="danger">ENABLE AUSTRALIA BASELINE</button></form>
 <p class="advisory">Secure Score may take 24–48 hours to reflect remediation.</p>
 {% endblock %}

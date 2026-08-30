@@ -12,6 +12,9 @@ class Settings(BaseSettings):
     ms_redirect_uri: str = "http://localhost:8088/auth/callback"
     ms_tenant: str = "organizations"
     scan_interval_hours: int = 24
+    session_hours: int = 12
+    trust_proxy_headers: bool = False
+    graph_writes_enabled: bool = False
     smtp_host: str = ""
     smtp_port: int = 587
     smtp_username: str = ""
