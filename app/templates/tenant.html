@@ -2,7 +2,7 @@
 {% block content %}
 <div class="topline">
 <div><h1>{{tenant.display_name}}</h1><p>{{tenant.primary_domain or tenant.tenant_id}}</p></div>
-<div class="actions"><a class="button secondary" href="/tenant/{{tenant.id}}/reports">Reports</a><a class="button secondary" href="/tenant/{{tenant.id}}/security-ops">Security Operations</a><a class="button danger" href="/tenant/{{tenant.id}}/harden">HARDEN TENANT</a><form method="post" action="/tenant/{{tenant.id}}/scan"><input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}"><button>Run security scan</button></form></div>
+<div class="actions"><a class="button" href="/tenant/{{tenant.id}}/improvements">Microsoft Improvement Actions</a><a class="button secondary" href="/tenant/{{tenant.id}}/reports">Reports</a><a class="button secondary" href="/tenant/{{tenant.id}}/security-ops">Security Operations</a><a class="button danger" href="/tenant/{{tenant.id}}/harden">HARDEN TENANT</a><form method="post" action="/tenant/{{tenant.id}}/scan"><input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}"><button>Run security scan</button></form></div>
 </div>
 
 {% if latest %}

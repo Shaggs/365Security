@@ -1,0 +1,42 @@
+{% extends "base.html" %}{% block content %}
+<section class="hero"><h1>Microsoft Improvement Actions</h1>
+<p>{{tenant.display_name}} · Complete Secure Score control catalogue returned by Microsoft Graph.</p></section>
+<div class="metrics">
+<div><span>Microsoft Secure Score</span><b>{{'%.1f'|format(summary.secure_score)}}%</b></div>
+<div><span>Points</span><b>{{'%.1f'|format(summary.points)}} / {{'%.1f'|format(summary.max_points)}}</b></div>
+<div><span>Microsoft remaining</span><b>+{{'%.1f'|format(summary.remaining)}}</b></div>
+<div><span>Catalogue actions</span><b>{{summary.catalogue}}</b></div></div>
+<div class="metrics">
+<div><span>Scored controls</span><b>{{summary.scored}}</b></div>
+<div><span>Complete</span><b>{{summary.complete}}</b></div>
+<div><span>Partial</span><b>{{summary.partial}}</b></div>
+<div><span>Outstanding</span><b>{{summary.outstanding}}</b></div>
+<div><span>Not currently scored</span><b>{{summary.not_scored}}</b></div>
+<div><span>Safe automation</span><b>{{summary.safe_count}}</b><small>Up to +{{'%.1f'|format(summary.safe_gain)}} currently scored points</small></div></div>
+<div class="notice"><b>Microsoft is the score source of truth.</b>
+<p>NOT SCORED items are returned in Microsoft's catalogue but are not currently contributing to this tenant's score. V20 does not invent score gain for them.</p></div>
+<div class="actions"><a class="button secondary" href="/tenant/{{tenant.id}}">Back to tenant</a>
+<a class="button secondary" href="/tenant/{{tenant.id}}/reports">Reports</a>
+<a class="button danger" href="/tenant/{{tenant.id}}/harden">One-Click Safe Hardening</a></div>
+<form method="get" class="card improvement-filters">
+<label>Status<select name="status"><option value="">All</option>{% for v in ["OUTSTANDING","PARTIAL","COMPLETE","NOT_SCORED"] %}<option value="{{v}}" {% if filters.status==v %}selected{% endif %}>{{v}}</option>{% endfor %}</select></label>
+<label>Category<select name="category"><option value="">All</option>{% for c in categories %}<option value="{{c}}" {% if filters.category==c %}selected{% endif %}>{{c}}</option>{% endfor %}</select></label>
+<label>Automation<select name="automation"><option value="">All</option><option value="safe" {% if filters.automation=="safe" %}selected{% endif %}>Safe automation</option><option value="manual" {% if filters.automation=="manual" %}selected{% endif %}>Manual / review</option></select></label>
+<button>Filter</button><a class="button secondary" href="/tenant/{{tenant.id}}/improvements">Clear</a></form>
+<form method="post" action="/tenant/{{tenant.id}}/improvements/apply-selected">
+<input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}">
+<div class="actions sticky-actions"><button class="danger" type="submit">APPLY SELECTED SAFE ITEMS</button>
+<span>Only checked actions with a verified V20 automation handler can run.</span></div>
+<div class="tablewrap"><table class="improvement-table">
+<thead><tr><th></th><th>Status</th><th>Category</th><th>Improvement action</th><th>Score</th><th>Gain</th><th>Licence requirement</th><th>Effort</th><th>Automation</th></tr></thead>
+<tbody>{% for r in rows %}<tr>
+<td>{% if r.safe_automation %}<input type="checkbox" name="selected" value="{{r.id}}">{% endif %}</td>
+<td><span class="pill status-{{r.status|lower}}">{{r.status}}</span></td>
+<td>{{r.category}}{% if r.service %}<small>{{r.service}}</small>{% endif %}</td>
+<td><b>{{r.title}}</b><small>{{r.rationale}}</small><details><summary>Implementation</summary><p>{{r.implementation}}</p><p><b>Microsoft control:</b> {{r.control_id}}</p></details></td>
+<td>{{'%.1f'|format(r.current)}} / {{'%.1f'|format(r.max)}}</td>
+<td>{% if r.gain %}+{{'%.1f'|format(r.gain)}}{% else %}-{% endif %}</td>
+<td>{{r.license}}</td><td>{{r.effort}}</td>
+<td>{% if r.safe_automation %}<span class="pill">SAFE FIX</span><small>{{r.remediation_key}}</small>{% elif r.status=="COMPLETE" %}Already complete{% else %}Review{% endif %}</td>
+</tr>{% else %}<tr><td colspan="9">No improvement actions match this filter.</td></tr>{% endfor %}</tbody>
+</table></div></form>{% endblock %}

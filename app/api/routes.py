@@ -11,7 +11,8 @@ from app.core.crypto import encrypt, decrypt
 from app.core.config import settings
 from app.graph.auth import client, auth_url, READ_SCOPES, REMEDIATION_SCOPES
 from app.services.scanner import scan_tenant
-from app.services.one_click_harden import harden
+from app.services.one_click_harden import harden, apply_actions
+from app.services.improvement_actions import build_view
 from app.services.security_ops_actions import action_center_inventory, disable_exchange_rule
 from app.services.security_ops import posture
 from app.services.ca_enforcement import get_baseline_status, enforce_baseline, disable_baseline
@@ -351,6 +352,70 @@ async def security_ops_disable_exchange_rule(tenant_id:int, user_id:str, rule_id
         "security_ops_action_result.html",
         {"request":request,"tenant":t,"result":result}
     )
+
+
+
+@router.get("/tenant/{tenant_id}/improvements", response_class=HTMLResponse)
+def improvement_actions(tenant_id:int, request:Request, status:str="", category:str="",
+                        automation:str="", db:Session=Depends(get_db)):
+    t=db.get(Tenant,tenant_id)
+    if not t: raise HTTPException(404,"Tenant not found")
+    latest=db.query(Scan).filter(Scan.tenant_id_fk==t.id).order_by(Scan.created_at.desc()).first()
+    if not latest: return RedirectResponse(f"/tenant/{t.id}",303)
+    fs=db.query(Finding).filter(Finding.scan_id==latest.id).all()
+    rows,categories,summary=build_view(latest,fs,status=status,category=category,automation=automation)
+    return request.app.state.templates.TemplateResponse("improvements.html",
+        {"request":request,"tenant":t,"latest":latest,"rows":rows,"categories":categories,
+         "summary":summary,"filters":{"status":status,"category":category,"automation":automation}})
+
+@router.post("/tenant/{tenant_id}/improvements/apply-selected", response_class=HTMLResponse)
+async def apply_selected_improvements(tenant_id:int, request:Request,
+                                      selected:list[int]=Form(default=[]),
+                                      db:Session=Depends(get_db)):
+    t=db.get(Tenant,tenant_id)
+    if not t: raise HTTPException(404,"Tenant not found")
+    before=db.query(Scan).filter(Scan.tenant_id_fk==t.id).order_by(Scan.created_at.desc()).first()
+    if not before: raise HTTPException(409,"Run and review a security scan first")
+    fs=(db.query(Finding).filter(Finding.id.in_(selected),Finding.scan_id==before.id).all()
+        if selected else [])
+    keys=[]
+    for f in fs:
+        if f.automatable and f.remediation_key and f.remediation_key not in keys:
+            keys.append(f.remediation_key)
+    if not keys: raise HTTPException(400,"Select at least one SAFE FIX improvement action")
+    token=token_for(t,elevated=True)
+    if not token: return RedirectResponse(f"/auth/login?elevated=true&tenant={t.tenant_id}",303)
+    op=Operation(correlation_id=str(uuid.uuid4()),tenant_id_fk=t.id,
+        actor_user_id=request.state.user.id,operation_type="HARDENING",status="PENDING",
+        target_type="TENANT",target_id=str(t.id),
+        requested_state={"workflow":"MICROSOFT_IMPROVEMENT_ACTIONS","actions":keys,
+                         "finding_ids":[f.id for f in fs]},before_scan_id=before.id)
+    db.add(op); db.commit()
+    try:
+        payload=await apply_actions(token,keys,include_geo=False)
+        after=await scan_tenant(db,t,token,scan_type="POST_HARDENING",
+            initiated_by_user_id=request.state.user.id,operation_id=op.id)
+        op.after_scan_id=after.id; op.status="SUCCESS"; op.completed_at=datetime.now(timezone.utc)
+        record(db,action="HARDENING_SELECTED",status="SUCCESS",
+            actor_user_id=request.state.user.id,tenant_id=t.id,operation_id=op.id,
+            correlation_id=op.correlation_id,target_type="TENANT",target_id=t.id,
+            requested=op.requested_state,resulting=payload,
+            verification={"post_scan_id":after.id,"before_secure_score":before.percent,
+                          "after_secure_score":after.percent},
+            ip_address=request.state.client_ip,user_agent=request.headers.get("user-agent"))
+        db.commit()
+    except Exception as e:
+        op.status="FAILED"; op.completed_at=datetime.now(timezone.utc)
+        record(db,action="HARDENING_SELECTED",status="FAILED",
+            actor_user_id=request.state.user.id,tenant_id=t.id,operation_id=op.id,
+            correlation_id=op.correlation_id,target_type="TENANT",target_id=t.id,
+            requested=op.requested_state,error=e,ip_address=request.state.client_ip,
+            user_agent=request.headers.get("user-agent"))
+        db.commit()
+        return request.app.state.templates.TemplateResponse("australia_enforcement_error.html",
+            {"request":request,"tenant":t,"error":str(e)},status_code=502)
+    return request.app.state.templates.TemplateResponse("harden_done.html",
+        {"request":request,"tenant":t,"payload":payload})
 
 
 @router.get("/tenant/{tenant_id}/harden", response_class=HTMLResponse)

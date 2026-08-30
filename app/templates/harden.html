@@ -1,5 +1,6 @@
 {% extends "base.html" %}{% block content %}
-<section class="hero"><h1>One-Click Tenant Hardening</h1><p>{{tenant.display_name}}</p></section>
-<div class="notice danger"><b>LIVE ENFORCEMENT</b><p>This is not report-only. Clicking below immediately enables the MSA Australia-only, MFA and legacy-auth Conditional Access policies, plus supported identity hardening. The app refuses to enforce the tenant-wide CA policies if an excluded admin/emergency account is not detected.</p></div>
+<section class="hero"><h1>One-Click Safe Hardening</h1><p>{{tenant.display_name}}</p></section>
+<div class="notice danger"><b>LIVE ENFORCEMENT</b><p>This is not report-only. V20 applies the supported safe automation set: Australia-only access baseline, MFA, legacy-auth blocking, supported SSPR configuration and Microsoft Authenticator registration campaign. Every change is verified and followed by a fresh scan. Managed Conditional Access policies will not be enabled unless an excluded admin/emergency account is present.</p></div>
+<div class="actions"><a class="button secondary" href="/tenant/{{tenant.id}}/improvements">Review Microsoft Improvement Actions</a></div>
 <form method="post" action="/tenant/{{tenant.id}}/harden-now"><input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}"><button class="danger">HARDEN TENANT NOW</button></form>
 {% endblock %}
