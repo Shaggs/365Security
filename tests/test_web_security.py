@@ -5,8 +5,23 @@ from app.core.security_models import AppSession, AuditEvent, User
 from app.main import app
 from app.core.config import settings
 
-def setup_module(): Base.metadata.create_all(engine)
-def teardown_module(): Base.metadata.drop_all(engine)
+def _assert_test_database():
+    # CRITICAL SAFETY GUARD:
+    # This test creates/drops schema objects. Never allow it to run against
+    # PostgreSQL or the live application database.
+    if not settings.database_url.startswith("sqlite:"):
+        raise RuntimeError(
+            "REFUSING TO RUN DESTRUCTIVE TEST AGAINST NON-SQLITE DATABASE: "
+            + settings.database_url.split("@")[-1]
+        )
+
+def setup_module():
+    _assert_test_database()
+    Base.metadata.create_all(engine)
+
+def teardown_module():
+    _assert_test_database()
+    Base.metadata.drop_all(engine)
 
 def test_login_csrf_rbac_and_write_freeze(monkeypatch):
     monkeypatch.setattr(settings, 'graph_writes_enabled', False)
