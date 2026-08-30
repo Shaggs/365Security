@@ -3,24 +3,31 @@ from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, JSON, String, Tex
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.core.db import Base
 
-def now(): return datetime.now(timezone.utc)
+
+def now():
+    return datetime.now(timezone.utc)
+
 
 class User(Base):
     __tablename__ = "users"
+
     id: Mapped[int] = mapped_column(primary_key=True)
     email: Mapped[str] = mapped_column(String(320), unique=True, index=True)
     display_name: Mapped[str] = mapped_column(String(255))
     password_hash: Mapped[str] = mapped_column(Text)
     role: Mapped[str] = mapped_column(String(20), index=True)
     enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    must_change_password: Mapped[bool] = mapped_column(Boolean, default=True)
     failed_login_count: Mapped[int] = mapped_column(Integer, default=0)
     locked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, onupdate=now)
 
+
 class AppSession(Base):
     __tablename__ = "app_sessions"
+
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
     token_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True)
@@ -33,8 +40,10 @@ class AppSession(Base):
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     user = relationship("User")
 
+
 class LoginAttempt(Base):
     __tablename__ = "login_attempts"
+
     id: Mapped[int] = mapped_column(primary_key=True)
     email: Mapped[str] = mapped_column(String(320), index=True)
     user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
@@ -44,8 +53,10 @@ class LoginAttempt(Base):
     user_agent: Mapped[str | None] = mapped_column(String(500), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, index=True)
 
+
 class Operation(Base):
     __tablename__ = "operations"
+
     id: Mapped[int] = mapped_column(primary_key=True)
     correlation_id: Mapped[str] = mapped_column(String(36), unique=True, index=True)
     tenant_id_fk: Mapped[int | None] = mapped_column(ForeignKey("tenants.id"), nullable=True, index=True)
@@ -60,8 +71,10 @@ class Operation(Base):
     started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
+
 class ScanMetadata(Base):
     __tablename__ = "scan_metadata"
+
     scan_id: Mapped[int] = mapped_column(ForeignKey("scans.id"), primary_key=True)
     scan_type: Mapped[str] = mapped_column(String(30), default="LEGACY", index=True)
     status: Mapped[str] = mapped_column(String(20), default="SUCCESS", index=True)
@@ -71,8 +84,10 @@ class ScanMetadata(Base):
     snapshot_hash: Mapped[str] = mapped_column(String(64))
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
+
 class AuditEvent(Base):
     __tablename__ = "audit_events"
+
     id: Mapped[int] = mapped_column(primary_key=True)
     correlation_id: Mapped[str] = mapped_column(String(36), index=True)
     operation_id: Mapped[int | None] = mapped_column(ForeignKey("operations.id"), nullable=True, index=True)
@@ -92,8 +107,10 @@ class AuditEvent(Base):
     user_agent: Mapped[str | None] = mapped_column(String(500), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, index=True)
 
+
 class ReportArtifact(Base):
     __tablename__ = "report_artifacts"
+
     id: Mapped[int] = mapped_column(primary_key=True)
     tenant_id_fk: Mapped[int] = mapped_column(ForeignKey("tenants.id"), index=True)
     report_type: Mapped[str] = mapped_column(String(30), index=True)
@@ -107,3 +124,13 @@ class ReportArtifact(Base):
     storage_path: Mapped[str] = mapped_column(String(500))
     content_sha256: Mapped[str] = mapped_column(String(64))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, index=True)
+
+
+class AppSetting(Base):
+    __tablename__ = "app_settings"
+
+    key: Mapped[str] = mapped_column(String(100), primary_key=True)
+    value: Mapped[str] = mapped_column(Text, default="")
+    encrypted: Mapped[bool] = mapped_column(Boolean, default=False)
+    updated_by_user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now, onupdate=now)

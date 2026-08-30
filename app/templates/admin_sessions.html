@@ -1,0 +1,10 @@
+{% extends "base.html" %}{% block content %}
+<section class="hero"><h1>Application Sessions</h1><p>Review current and historical technician sessions.</p></section>
+<div class="tablewrap"><table><thead><tr><th>User</th><th>Created</th><th>Last seen</th><th>Expires</th><th>IP</th><th>Status</th><th></th></tr></thead><tbody>
+{% for s in sessions %}<tr>
+<td>{{ s.user.display_name }}<small>{{ s.user.email }}</small></td>
+<td>{{ s.created_at|local_datetime }}</td><td>{{ s.last_seen_at|local_datetime }}</td><td>{{ s.expires_at|local_datetime }}</td>
+<td>{{ s.ip_address or '-' }}</td><td>{{ "Revoked" if s.revoked_at else "Active" }}</td>
+<td>{% if not s.revoked_at and s.id != request.state.app_session_id %}<form method="post" action="/admin/sessions/{{s.id}}/revoke"><input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}"><button class="smallbtn danger">Revoke</button></form>{% endif %}</td>
+</tr>{% endfor %}</tbody></table></div>
+{% endblock %}

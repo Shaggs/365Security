@@ -10,7 +10,7 @@ def teardown_module(): Base.metadata.drop_all(engine)
 
 def test_login_csrf_rbac_and_write_freeze(monkeypatch):
     monkeypatch.setattr(settings, 'graph_writes_enabled', False)
-    db=SessionLocal(); admin=User(email="admin@example.test",display_name="Admin",password_hash=hash_password("test-password-long-123"),role="ADMIN"); db.add(admin); db.commit(); db.close()
+    db=SessionLocal(); admin=User(email="admin@example.test",display_name="Admin",password_hash=hash_password("test-password-long-123"),role="ADMIN",must_change_password=False); db.add(admin); db.commit(); db.close()
     client=TestClient(app)
     response=client.get("/",follow_redirects=False); assert response.status_code==303 and response.headers["location"]=="/login"
     response=client.post("/login",data={"email":"admin@example.test","password":"test-password-long-123"},follow_redirects=False); assert response.status_code==303

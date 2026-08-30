@@ -1,0 +1,23 @@
+{% extends "base.html" %}{% block content %}
+<section class="hero"><h1>SMTP Settings</h1><p>Configure report delivery and test the mail path.</p></section>
+{% if message %}<div class="notice">{{ message }}</div>{% endif %}
+{% if error %}<div class="notice danger">{{ error }}</div>{% endif %}
+<form method="post" action="/admin/smtp" class="card form-grid">
+<input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}">
+<label>SMTP host<input name="host" value="{{ smtp.host }}" required></label>
+<label>Port<input type="number" name="port" value="{{ smtp.port }}" min="1" max="65535" required></label>
+<label>Username<input name="username" value="{{ smtp.username }}"></label>
+<label>Password<input type="password" name="password" placeholder="{{ 'Configured - leave blank to keep' if smtp.password_set else 'SMTP password' }}"></label>
+<label>From address<input type="email" name="from_addr" value="{{ smtp.from_addr }}" required></label>
+<label class="checkline"><input type="checkbox" name="starttls" value="true" {% if smtp.starttls %}checked{% endif %}> Use STARTTLS</label>
+<button>Save SMTP settings</button>
+</form>
+
+<h2>Send test email</h2>
+<form method="post" action="/admin/smtp/test" class="card emailform">
+<input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}">
+<input type="email" name="to_addr" placeholder="you@example.com" required>
+<button>Send test email</button>
+</form>
+<p class="advisory">SMTP passwords are encrypted using the application's TOKEN_ENCRYPTION_KEY before being stored in the database.</p>
+{% endblock %}

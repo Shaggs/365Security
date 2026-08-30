@@ -1,0 +1,16 @@
+{% extends "base.html" %}{% block content %}
+<section class="hero"><h1>Administration</h1><p>Application access, messaging, sessions, audit and system status.</p></section>
+<div class="metrics">
+<div><span>Application users</span><b>{{ users_count }}</b></div>
+<div><span>Active sessions</span><b>{{ active_sessions }}</b></div>
+<div><span>Connected tenants</span><b>{{ tenant_count }}</b></div>
+<div><span>Graph writes</span><b>{{ "ENABLED" if graph_writes_enabled else "DISABLED" }}</b></div>
+</div>
+<div class="admin-grid">
+<a class="card admin-card" href="/admin/users"><h3>Users</h3><p>Create users, assign roles, reset passwords and disable accounts.</p></a>
+<a class="card admin-card" href="/admin/smtp"><h3>SMTP</h3><p>{{ "Configured" if smtp.configured else "Not configured" }} · {{ smtp.host or "No host" }}</p></a>
+<a class="card admin-card" href="/admin/sessions"><h3>Sessions</h3><p>Review and revoke active application sessions.</p></a>
+<a class="card admin-card" href="/admin/audit"><h3>Audit trail</h3><p>Review who did what and when.</p></a>
+<a class="card admin-card" href="/admin/system"><h3>System status</h3><p>Runtime security and integration configuration.</p></a>
+</div>
+{% endblock %}

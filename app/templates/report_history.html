@@ -1,1 +1,16 @@
-{% extends "base.html" %}{% block content %}<section class="hero"><h1>Historical reports</h1><p>{{tenant.display_name}}</p></section><table><thead><tr><th>Generated</th><th>Type</th><th>Source scan</th><th>Integrity</th><th>Download</th></tr></thead><tbody>{% for r in artifacts %}<tr><td>{{r.created_at|local_datetime}}</td><td>{{r.report_type}}</td><td>{{r.source_scan_id}}</td><td>{{r.content_sha256[:12]}}…</td><td><a href="/report/artifact/{{r.id}}/download">Download stored PDF</a></td></tr>{% else %}<tr><td colspan="5">No generated reports.</td></tr>{% endfor %}</tbody></table>{% endblock %}
+{% extends "base.html" %}{% block content %}
+<section class="hero"><h1>Reports</h1><p>{{tenant.display_name}} · Generate from immutable scan snapshots.</p></section>
+{% if latest %}
+<div class="metrics"><div><span>Latest scan</span><b>#{{ latest.id }}</b></div><div><span>Scanned</span><b>{{ latest.created_at|local_datetime }}</b></div><div><span>Secure Score</span><b>{{ '%.1f'|format(latest.percent) }}%</b></div></div>
+<div class="actions">
+<form method="post" action="/tenant/{{tenant.id}}/reports/assessment"><input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}"><button>Generate Assessment</button></form>
+<form method="post" action="/tenant/{{tenant.id}}/reports/proposal"><input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}"><button>Generate Proposal</button></form>
+{% if can_completion %}<form method="post" action="/tenant/{{tenant.id}}/reports/completion"><input type="hidden" name="csrf_token" value="{{ request.state.csrf_token }}"><button>Generate Completion Report</button></form>{% else %}<button disabled title="Requires a genuine successful/partial hardening or remediation operation with a before/after scan pair">Completion unavailable</button>{% endif %}
+</div>
+{% else %}<div class="notice danger">Run a security scan before generating reports.</div>{% endif %}
+
+<h2>Historical reports</h2>
+<div class="tablewrap"><table><thead><tr><th>Generated</th><th>Type</th><th>Source scan</th><th>Before / after</th><th>Integrity</th><th>Download</th></tr></thead><tbody>
+{% for r in artifacts %}<tr><td>{{r.created_at|local_datetime}}</td><td>{{r.report_type}}</td><td>#{{r.source_scan_id}}</td><td>{{r.before_scan_id or '-'}} → {{r.after_scan_id or '-'}}</td><td>{{r.content_sha256[:12]}}…</td><td><a href="/report/artifact/{{r.id}}/download">Download stored PDF</a></td></tr>{% else %}<tr><td colspan="6">No generated reports.</td></tr>{% endfor %}
+</tbody></table></div>
+{% endblock %}

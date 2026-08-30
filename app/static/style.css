@@ -9,3 +9,15 @@ button.danger,.button.danger{background:#b42318;color:#fff;border-color:#b42318}
 /* Hotfix 015B */
 .tablewrap{overflow-x:auto}
 .tablewrap table{min-width:900px}
+
+/* V19 admin / platform */
+.admin-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;margin:18px 0}
+.admin-card{display:block;text-decoration:none;color:inherit}
+.form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;align-items:end}
+.form-grid label{display:grid;gap:6px}
+.form-grid input,.form-grid select,.emailform input{width:100%;box-sizing:border-box}
+.checkline{display:flex!important;align-items:center;gap:8px}
+.checkline input{width:auto}
+.brandlink{text-decoration:none}
+.tablewrap{overflow-x:auto}
+button[disabled]{opacity:.45;cursor:not-allowed}

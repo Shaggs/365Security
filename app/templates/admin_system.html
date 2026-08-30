@@ -1,0 +1,16 @@
+{% extends "base.html" %}{% block content %}
+<section class="hero"><h1>System Status</h1><p>Runtime configuration relevant to security and operations.</p></section>
+<div class="metrics">
+<div><span>Database</span><b>{{ "CONNECTED" if database_ok else "FAILED" }}</b></div>
+<div><span>Graph writes</span><b>{{ "ENABLED" if graph_writes_enabled else "DISABLED" }}</b></div>
+<div><span>SMTP</span><b>{{ "CONFIGURED" if smtp.configured else "NOT CONFIGURED" }}</b></div>
+<div><span>Environment</span><b>{{ app_env }}</b></div>
+</div>
+<table><tbody>
+<tr><th>Session lifetime</th><td>{{ session_hours }} hours</td></tr>
+<tr><th>Trust proxy headers</th><td>{{ trust_proxy_headers }}</td></tr>
+<tr><th>SMTP endpoint</th><td>{{ smtp.host or '-' }}:{{ smtp.port }}</td></tr>
+<tr><th>SMTP STARTTLS</th><td>{{ smtp.starttls }}</td></tr>
+</tbody></table>
+<div class="notice {% if graph_writes_enabled %}danger{% endif %}"><b>Microsoft Graph writes are {{ "enabled" if graph_writes_enabled else "disabled" }}.</b><p>This state remains environment-controlled and cannot be enabled from the Admin UI.</p></div>
+{% endblock %}

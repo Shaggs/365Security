@@ -119,19 +119,6 @@ async def undo(change_id:int, db:Session=Depends(get_db)):
     if not token: return RedirectResponse("/auth/login?elevated=true",303)
     await rollback(db,c,token); return RedirectResponse(f"/tenant/{t.id}",303)
 
-@router.get("/tenant/{tenant_id}/report/proposal.pdf")
-def proposal(tenant_id:int, db:Session=Depends(get_db)):
-    t=db.get(Tenant,tenant_id); s=db.query(Scan).filter_by(tenant_id_fk=t.id).order_by(Scan.created_at.desc()).first()
-    if not s: raise HTTPException(404,"Run a scan first")
-    fs=db.query(Finding).filter_by(scan_id=s.id).order_by(Finding.possible_gain.desc()).all(); pdf=proposal_pdf(t,s,fs)
-    return Response(pdf,media_type="application/pdf",headers={"Content-Disposition":f'inline; filename="{t.display_name}-security-proposal.pdf"'})
-
-@router.get("/tenant/{tenant_id}/report/completion.pdf")
-def completion(tenant_id:int, db:Session=Depends(get_db)):
-    t=db.get(Tenant,tenant_id); scans=db.query(Scan).filter_by(tenant_id_fk=t.id).order_by(Scan.created_at.desc()).limit(2).all()
-    if len(scans)<2: raise HTTPException(400,"Completion report requires a before and after scan")
-    after,before=scans[0],scans[1]; fs=db.query(Finding).filter_by(scan_id=before.id).order_by(Finding.possible_gain.desc()).all(); changes=db.query(Change).filter(Change.tenant_id_fk==t.id,Change.created_at>=before.created_at).order_by(Change.created_at).all(); pdf=completion_pdf(t,before,after,fs,changes)
-    return Response(pdf,media_type="application/pdf",headers={"Content-Disposition":f'inline; filename="{t.display_name}-security-remediation.pdf"'})
 
 @router.post("/tenant/{tenant_id}/report/email")
 def email_report(tenant_id:int, report_type:str=Form(...), to_addr:str=Form(...), db:Session=Depends(get_db)):
@@ -142,7 +129,7 @@ def email_report(tenant_id:int, report_type:str=Form(...), to_addr:str=Form(...)
     else:
         if len(scans)<2: raise HTTPException(400,"Need before/after scans")
         after,before=scans[0],scans[1]; fs=db.query(Finding).filter_by(scan_id=before.id).all(); cs=db.query(Change).filter(Change.tenant_id_fk==t.id,Change.created_at>=before.created_at).all(); pdf=completion_pdf(t,before,after,fs,cs); fn="security-remediation-report.pdf"; subject=f"Microsoft 365 Security Remediation Report - {t.display_name}"
-    send_pdf(to_addr,subject,"Please find the attached Microsoft 365 security report.",fn,pdf)
+    send_pdf(to_addr,subject,"Please find the attached Microsoft 365 security report.",fn,pdf,db=db)
     return RedirectResponse(f"/tenant/{t.id}",303)
 
 
